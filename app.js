@@ -32,6 +32,9 @@
   };
 
   /* ---------- small view helpers ---------- */
+  // Logo: a speech bubble (talk) with ledger lines (khata), in the app's accent color
+  const LOGO = `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="var(--accent)"/><path d="M13 12h22a3 3 0 013 3v15a3 3 0 01-3 3H24l-7 6v-6h-4a3 3 0 01-3-3V15a3 3 0 013-3z" fill="var(--on-accent)"/><path d="M16 20h16M16 26h10" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
+
   const ICONS = {
     home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
     add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
@@ -41,7 +44,7 @@
 
   const bar = () => `
     <header class="bar">
-      <span class="logo">${t("app")}</span>
+      <span class="logo">${LOGO}<span>${t("app")}</span></span>
       ${S.user && S.shops.length > 1 ? `
         <select id="shopPick" aria-label="${t("shop")}">
           ${S.shops.map((s) => `<option value="${s.id}" ${s.id === S.shopId ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
@@ -71,7 +74,7 @@
     const su = S.mode === "signup";
     shell(`
       <main class="wrap">
-        <div class="brand"><h1>${t("app")}</h1><p>${t("tagline")}</p></div>
+        <div class="brand"><div class="mark">${LOGO}</div><h1>${t("app")}</h1><p>${t("tagline")}</p></div>
         <form class="card" data-form="auth">
           ${su ? `<label>${t("name")}<input name="name" required maxlength="100" autocomplete="name"></label>` : ""}
           <label>${t("email")}<input name="email" type="email" required autocomplete="email"></label>

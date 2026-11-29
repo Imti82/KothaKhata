@@ -1,7 +1,7 @@
 // All screen text lives here, in Bengali (bn) and English (en).
 const I18N = {
   bn: {
-    app: "হিসাব", tagline: "কথা বলুন, হিসাব রাখুন",
+    app: "কথাখাতা", tagline: "কথা বলুন, হিসাব রাখুন",
     login: "লগইন", signup: "সাইন আপ", email: "ইমেইল", password: "পাসওয়ার্ড",
     name: "আপনার নাম", logout: "লগআউট",
     noAccount: "অ্যাকাউন্ট নেই?", haveAccount: "অ্যাকাউন্ট আছে?",
@@ -20,7 +20,7 @@ const I18N = {
     loading: "লোড হচ্ছে…", theme: "থিম", shop: "দোকান"
   },
   en: {
-    app: "Hishab", tagline: "Speak it. Keep the books.",
+    app: "KothaKhata", tagline: "Speak it. Keep the books.",
     login: "Log in", signup: "Sign up", email: "Email", password: "Password",
     name: "Your name", logout: "Log out",
     noAccount: "No account yet?", haveAccount: "Already have an account?",

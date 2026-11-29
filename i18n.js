@@ -7,33 +7,33 @@ const I18N = {
     noAccount: "অ্যাকাউন্ট নেই?", haveAccount: "অ্যাকাউন্ট আছে?",
     checkEmail: "ইমেইল চেক করে অ্যাকাউন্ট নিশ্চিত করুন, তারপর লগইন করুন।",
     setup: "config.js ফাইলে আপনার Supabase URL ও publishable key বসান।",
-    welcome: "শুরু করা যাক",
-    welcomeSub: "নতুন দোকান খুলুন, অথবা আমন্ত্রণ কোড দিয়ে যোগ দিন।",
+    welcome: "আপনার দোকান",
+    welcomeSub: "নতুন দোকান খুলুন, অথবা আমন্ত্রণ কোড দিয়ে যোগ দিন",
     createShop: "নতুন দোকান", shopName: "দোকানের নাম", create: "তৈরি করুন",
     joinShop: "আমন্ত্রণ কোড আছে?", code: "কোড লিখুন", join: "যোগ দিন",
     home: "হোম", add: "যোগ", ledger: "খাতা", team: "টিম",
     soon: "শীঘ্রই আসছে", stage: "ধাপ",
     members: "সদস্য", invite: "আমন্ত্রণ", createInvite: "আমন্ত্রণ কোড তৈরি করুন",
-    inviteHint: "কোডটি একবার ব্যবহার করা যাবে এবং ৭ দিন চলবে।",
+    inviteHint: "কোডটি একবার ব্যবহার করা যাবে এবং ৭ দিন চলবে",
     role_owner: "মালিক", role_staff: "স্টাফ", role_viewer: "দর্শক",
     yourRole: "আপনার ভূমিকা", inviteRole: "কোডধারীর ভূমিকা", copy: "কপি", copied: "কপি হয়েছে",
     loading: "লোড হচ্ছে…", theme: "থিম", shop: "দোকান"
   },
   en: {
-    app: "KothaKhata", tagline: "Speak it. Keep the books.",
+    app: "KothaKhata", tagline: "Speak it, keep the books",
     login: "Log in", signup: "Sign up", email: "Email", password: "Password",
     name: "Your name", logout: "Log out",
     noAccount: "No account yet?", haveAccount: "Already have an account?",
     checkEmail: "Check your email to confirm your account, then log in.",
     setup: "Paste your Supabase URL and publishable key into config.js.",
-    welcome: "Let's get started",
-    welcomeSub: "Open a new shop, or join one with an invite code.",
+    welcome: "Your shop",
+    welcomeSub: "Open a new shop, or join one with an invite code",
     createShop: "New shop", shopName: "Shop name", create: "Create shop",
     joinShop: "Have an invite code?", code: "Enter code", join: "Join shop",
     home: "Home", add: "Add", ledger: "Ledger", team: "Team",
     soon: "Coming soon", stage: "Stage",
     members: "Members", invite: "Invite", createInvite: "Create invite code",
-    inviteHint: "The code works once and expires in 7 days.",
+    inviteHint: "The code works once and expires in 7 days",
     role_owner: "Owner", role_staff: "Staff", role_viewer: "Viewer",
     yourRole: "Your role", inviteRole: "Role for the new member", copy: "Copy", copied: "Copied",
     loading: "Loading…", theme: "Theme", shop: "Shop"
@@ -42,13 +42,13 @@ const I18N = {
 
 Object.assign(I18N.bn, {
   addTitle: "নতুন এন্ট্রি", speakIn: "ভয়েসের ভাষা:", addHint: "বলুন বা লিখুন, যেমন: আজ দোকানের ভাড়া ৫০০০ টাকা দিলাম",
-  addExample: "আজ ৮৫০ টাকার তামার পাইপ কিনলাম", speak: "🎤 বলুন", listening: "শুনছি… থামলে অপেক্ষা করুন",
+  addExample: "আজ ৮৫০ টাকার তামার পাইপ কিনলাম", speak: "ট্যাপ করে বলুন", listening: "শুনছি, থামাতে ট্যাপ করুন",
   parse: "এন্ট্রি তৈরি করুন", thinking: "বুঝে নিচ্ছি…", confirm: "ঠিক আছে কিনা দেখুন",
-  confirmHint: "সেভ করার আগে প্রয়োজনে বদলে নিন।", note: "বিবরণ", remove: "বাদ দিন", back: "ফিরে যান",
-  saveAll: "সেভ করুন", saved: "সেভ হয়েছে", viewerNoAdd: "দর্শক হিসেবে আপনি এন্ট্রি যোগ করতে পারবেন না।",
+  confirmHint: "সেভ করার আগে প্রয়োজনে বদলে নিন", note: "বিবরণ", remove: "বাদ দিন", back: "ফিরে যান",
+  saveAll: "সেভ করুন", saved: "সেভ হয়েছে", viewerNoAdd: "দর্শক হিসেবে আপনি এন্ট্রি যোগ করতে পারবেন না",
   noSpeech: "এই ব্রাউজারে ভয়েস চলে না। Chrome ব্যবহার করুন বা লিখে দিন।", micError: "মাইক্রোফোন সমস্যা:", noSpeechHeard: "কিছু শোনা যায়নি। মাইকের কাছে স্পষ্ট করে বলুন।",
-  emptyText: "আগে কিছু বলুন বা লিখুন।", parseFail: "বোঝা যায়নি। টাকার অঙ্কসহ আবার বলুন।",
-  amountNeeded: "প্রতিটি এন্ট্রিতে টাকার অঙ্ক দিন।",
+  emptyText: "আগে কিছু বলুন বা লিখুন", parseFail: "বোঝা যায়নি। টাকার অঙ্কসহ আবার বলুন।",
+  amountNeeded: "প্রতিটি এন্ট্রিতে টাকার অঙ্ক দিন",
   ty_income: "আয়", ty_expense: "খরচ",
   cat_sales: "বিক্রি", cat_rent_received: "ভাড়া পাওয়া", cat_service_income: "সেবার আয়", cat_other_income: "অন্যান্য আয়",
   cat_rent: "ভাড়া", cat_utility: "বিল", cat_repair: "মেরামত", cat_inventory: "মালামাল", cat_salary: "বেতন",
@@ -58,13 +58,13 @@ Object.assign(I18N.bn, {
 });
 Object.assign(I18N.en, {
   addTitle: "New entry", speakIn: "Speak in:", addHint: "Speak or type, for example: paid 5000 taka shop rent today",
-  addExample: "Bought copper pipe for 850 taka today", speak: "🎤 Speak", listening: "Listening… pause when done",
+  addExample: "Bought copper pipe for 850 taka today", speak: "Tap and speak", listening: "Listening, tap to stop",
   parse: "Create entry", thinking: "Reading…", confirm: "Check the entry",
-  confirmHint: "Edit anything that looks wrong before saving.", note: "Note", remove: "Remove", back: "Back",
-  saveAll: "Save", saved: "Saved", viewerNoAdd: "Viewers can't add entries.",
+  confirmHint: "Edit anything that looks wrong before saving", note: "Note", remove: "Remove", back: "Back",
+  saveAll: "Save", saved: "Saved", viewerNoAdd: "Viewers can't add entries",
   noSpeech: "Voice input isn't supported in this browser. Use Chrome, or type instead.", micError: "Microphone problem:", noSpeechHeard: "Nothing heard. Speak clearly, close to the mic.",
-  emptyText: "Say or type something first.", parseFail: "Couldn't read that. Try again and include the amount.",
-  amountNeeded: "Every entry needs an amount.",
+  emptyText: "Say or type something first", parseFail: "Couldn't read that. Try again and include the amount.",
+  amountNeeded: "Every entry needs an amount",
   ty_income: "Income", ty_expense: "Expense",
   cat_sales: "Sales", cat_rent_received: "Rent received", cat_service_income: "Service income", cat_other_income: "Other income",
   cat_rent: "Rent", cat_utility: "Utility", cat_repair: "Repair", cat_inventory: "Inventory", cat_salary: "Salary",
@@ -75,13 +75,16 @@ Object.assign(I18N.en, {
 
 Object.assign(I18N.bn, {
   net: "নিট নগদ প্রবাহ", inflow: "মোট আয়", outflow: "মোট খরচ", today: "আজ", byCat: "খরচের ধরন",
-  noData: "এই মাসে কোনো এন্ট্রি নেই।", all: "সব", month: "মাস", del: "মুছুন", delAsk: "এন্ট্রিটি মুছে ফেলবেন?",
-  account: "অ্যাকাউন্ট", transferNote: "স্থানান্তর হিসাবে ধরা হয় না।", entries: "এন্ট্রি", typeLbl: "ধরন", catLbl: "ক্যাটাগরি"
+  noData: "এই মাসে কোনো এন্ট্রি নেই", all: "সব", month: "মাস", del: "মুছুন", delAsk: "এন্ট্রিটি মুছে ফেলবেন?",
+  account: "অ্যাকাউন্ট", transferNote: "স্থানান্তর হিসাবে ধরা হয় না", entries: "এন্ট্রি", typeLbl: "ধরন", catLbl: "ক্যাটাগরি"
 });
 Object.assign(I18N.en, {
   net: "Net cash flow", inflow: "Total in", outflow: "Total out", today: "Today", byCat: "Spending by category",
-  noData: "No entries this month.", all: "All", month: "Month", del: "Delete", delAsk: "Delete this entry?",
-  account: "Account", transferNote: "Transfers are not counted.", entries: "entries", typeLbl: "Type", catLbl: "Category"
+  noData: "No entries this month", all: "All", month: "Month", del: "Delete", delAsk: "Delete this entry?",
+  account: "Account", transferNote: "Transfers are not counted", entries: "entries", typeLbl: "Type", catLbl: "Category"
 });
+
+Object.assign(I18N.bn, { colDate: "তারিখ", colNote: "বিবরণ", colIn: "আয়", colOut: "খরচ", total: "মোট", prev: "আগের মাস", next: "পরের মাস" });
+Object.assign(I18N.en, { colDate: "Date", colNote: "Details", colIn: "In", colOut: "Out", total: "Total", prev: "Previous month", next: "Next month" });
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

@@ -32,29 +32,41 @@
   };
 
   /* ---------- small view helpers ---------- */
-  // Logo: a speech bubble (talk) with ledger lines (khata), in the app's accent color
-  const LOGO = `<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="var(--accent)"/><path d="M13 12h22a3 3 0 013 3v15a3 3 0 01-3 3H24l-7 6v-6h-4a3 3 0 01-3-3V15a3 3 0 013-3z" fill="var(--on-accent)"/><path d="M16 20h16M16 26h10" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>`;
+  // Logo: a ledger page that speaks. Flat, one color, no tile.
+  const LOGO = `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 5h16a3 3 0 013 3v13a3 3 0 01-3 3h-8l-5 4v-4H7a3 3 0 01-3-3V8a3 3 0 013-3z"/><path d="M11 9v11M15 11h7M15 16h5"/></svg>`;
 
+  // One icon set: 18px, 1.5 stroke, takes the text color
   const ICONS = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/>',
+    logout: '<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>',
+    mic: '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
     home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
     add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     ledger: '<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2V3zM9 8h6M9 12h6"/>',
-    team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>'
+    team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
+    trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+    prev: '<path d="M15 6l-6 6 6 6"/>',
+    next: '<path d="M9 6l6 6-6 6"/>'
   };
+  const ic = (n, size = 18) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 
   const bar = () => `
     <header class="bar">
       <span class="logo">${LOGO}<span>${t("app")}</span></span>
-      ${S.user && S.shops.length > 1 ? `
-        <select id="shopPick" aria-label="${t("shop")}">
-          ${S.shops.map((s) => `<option value="${s.id}" ${s.id === S.shopId ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
-        </select>` : ""}
-      <button class="chip" data-act="lang" data-v="bn" aria-pressed="${lang === "bn"}">বাংলা</button>
-      <button class="chip" data-act="lang" data-v="en" aria-pressed="${lang === "en"}">EN</button>
-      <button class="chip" data-act="theme" aria-label="${t("theme")}">
-        ${document.documentElement.dataset.theme === "dark" ? "☀" : "☾"}
-      </button>
-      ${S.user ? `<button class="chip" data-act="logout">${t("logout")}</button>` : ""}
+      <span class="bar-end">
+        ${S.user && S.shops.length > 1 ? `
+          <select id="shopPick" class="shop-pick" aria-label="${t("shop")}">
+            ${S.shops.map((x) => `<option value="${x.id}" ${x.id === S.shopId ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+          </select>` : ""}
+        <span class="seg sm" role="group" aria-label="Language">
+          <button data-act="lang" data-v="bn" aria-pressed="${lang === "bn"}">বাংলা</button>
+          <button data-act="lang" data-v="en" aria-pressed="${lang === "en"}">EN</button>
+        </span>
+        <button class="icon-btn" data-act="theme" aria-label="${t("theme")}" title="${t("theme")}">${ic(document.documentElement.dataset.theme === "dark" ? "sun" : "moon")}</button>
+        ${S.user ? `<button class="icon-btn" data-act="logout" aria-label="${t("logout")}" title="${t("logout")}">${ic("logout")}</button>` : ""}
+      </span>
     </header>`;
 
   const shell = (inner) => { app.innerHTML = bar() + inner; };
@@ -111,7 +123,7 @@
     const isOwner = shop.role === "owner";
     const nav = ["home", "add", "ledger", "team"].map((k) => `
       <button data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${t(k)}
+        ${ic(k)}<span>${t(k)}</span>
       </button>`).join("");
 
     let body;
@@ -119,13 +131,13 @@
       body = dash() + `
         <section class="card">
           <h2>${esc(shop.name)}</h2>
-          <p>${t("yourRole")}: <span class="pill">${t("role_" + shop.role)}</span></p>
+          <p>${t("yourRole")}: <span class="role">${t("role_" + shop.role)}</span></p>
         </section>
         <section class="card">
           <h2>${t("members")}</h2>
           ${S.team.map((m) => `
             <div class="row"><span>${esc(m.name)}</span>
-            <span class="pill">${t("role_" + m.role)}</span></div>`).join("")}
+            <span class="role">${t("role_" + m.role)}</span></div>`).join("")}
         </section>
         ${isOwner ? `
         <section class="card">
@@ -145,11 +157,10 @@
     } else if (S.tab === "ledger") {
       body = ledgerView(shop);
     } else {
-      const stage = { team: 5 }[S.tab];
       body = `<section class="card"><h2>${t(S.tab)}</h2>
-        <p class="muted">${t("soon")} · ${t("stage")} ${stage}</p></section>`;
+        <p class="muted">${t("soon")}</p></section>`;
     }
-    shell(`<main class="wrap">${body}</main><nav class="nav">${nav}</nav>`);
+    shell(`<main class="wrap app ${S.tab}">${body}</main><nav class="nav">${nav}</nav>`);
   }
 
   /* ---------- add entry (Stage 3) ---------- */
@@ -166,19 +177,18 @@
     const A = S.add;
     if (A.entries) return confirmView();
     return `<section class="card">
-      <h2>${t("addTitle")}</h2>
-      <p class="muted">${t("addHint")}</p>
+      <div class="add-head"><h2>${t("addTitle")}</h2><p class="muted">${t("addHint")}</p></div>
+      <span class="seg" role="group" aria-label="${t("speakIn")}">
+        <button data-act="vlang" data-v="bn" aria-pressed="${S.voice === "bn"}">বাংলা</button>
+        <button data-act="vlang" data-v="en" aria-pressed="${S.voice === "en"}">English</button>
+      </span>
+      <div class="mic-wrap">
+        <button class="mic-btn ${A.listening ? "on" : ""}" data-act="mic" aria-label="${A.listening ? t("listening") : t("speak")}">${ic(A.listening ? "stop" : "mic", 32)}</button>
+        <span class="mic-cap" aria-live="polite">${A.listening ? t("listening") : t("speak")}</span>
+      </div>
       ${A.saved ? `<p class="ok">${t("saved")}: ${A.saved}</p>` : ""}
-      <div class="row" style="justify-content:flex-start">
-        <span class="muted">${t("speakIn")}</span>
-        <button class="chip" data-act="vlang" data-v="bn" aria-pressed="${S.voice === "bn"}">বাংলা</button>
-        <button class="chip" data-act="vlang" data-v="en" aria-pressed="${S.voice === "en"}">English</button>
-      </div>
       <textarea id="addText" rows="3" maxlength="600" placeholder="${esc(t("addExample"))}">${esc(A.text)}</textarea>
-      <div class="row">
-        <button class="btn mic ${A.listening ? "on" : ""}" data-act="mic">${A.listening ? t("listening") : t("speak")}</button>
-        <button class="btn primary" data-act="parse" ${A.busy ? "disabled" : ""}>${A.busy ? t("thinking") : t("parse")}</button>
-      </div>
+      <button class="btn primary" data-act="parse" ${A.busy ? "disabled" : ""}>${A.busy ? t("thinking") : t("parse")}</button>
       <p class="msg" role="alert">${esc(A.err)}</p></section>`;
   }
 
@@ -284,20 +294,36 @@
     return { inc, out, net: inc - out, cats: Object.entries(cats).sort((a, b) => b[1] - a[1]) };
   }
 
+  const numFmt = (n) => new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { maximumFractionDigits: 2 }).format(n);
+  const loc = () => (lang === "bn" ? "bn-BD" : "en-GB");
+  function monthLabel() {
+    const [y, m] = S.led.month.split("-").map(Number);
+    return new Intl.DateTimeFormat(loc(), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  }
+  function fmtDate(iso) {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
+  }
+  function shiftMonth(d) {
+    const [y, m] = S.led.month.split("-").map(Number);
+    S.led.month = new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7);
+    loadLedger();
+  }
+
   function controls(full) {
     const L = S.led;
-    const chip = (v) => `<button class="chip" data-act="acct" data-v="${v}" aria-pressed="${L.acct === v}">${v === "all" ? t("all") : t("ac_" + v)}</button>`;
+    const seg = (v) => `<button data-act="acct" data-v="${v}" aria-pressed="${L.acct === v}">${v === "all" ? t("all") : t("ac_" + v)}</button>`;
     const opt = (v, label, cur) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
-    return `<section class="card">
-      <div class="grid2">
-        <label>${t("month")}<input type="month" data-led="month" value="${L.month}"></label>
-        <div><span class="lbl">${t("account")}</span>
-          <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${chip("business")}${chip("personal")}${chip("all")}</div></div>
+    return `<div class="toolbar span2">
+      <div class="stepper">
+        <button class="icon-btn" data-act="mshift" data-v="-1" aria-label="${t("prev")}">${ic("prev")}</button>
+        <b class="month">${monthLabel()}</b>
+        <button class="icon-btn" data-act="mshift" data-v="1" aria-label="${t("next")}">${ic("next")}</button>
       </div>
-      ${full ? `<div class="grid2">
-        <label>${t("typeLbl")}<select data-led="type">${opt("all", t("all"), L.type)}${opt("income", t("ty_income"), L.type)}${opt("expense", t("ty_expense"), L.type)}</select></label>
-        <label>${t("catLbl")}<select data-led="cat">${opt("all", t("all"), L.cat)}${CATS.map((c) => opt(c, t("cat_" + c), L.cat)).join("")}</select></label>
-      </div>` : ""}</section>`;
+      <span class="seg" role="group" aria-label="${t("account")}">${seg("business")}${seg("personal")}${seg("all")}</span>
+      ${full ? `<select data-led="type" aria-label="${t("typeLbl")}" style="width:auto">${opt("all", t("typeLbl") + ": " + t("all"), L.type)}${opt("income", t("ty_income"), L.type)}${opt("expense", t("ty_expense"), L.type)}</select>
+        <select data-led="cat" aria-label="${t("catLbl")}" style="width:auto">${opt("all", t("catLbl") + ": " + t("all"), L.cat)}${CATS.map((c) => opt(c, t("cat_" + c), L.cat)).join("")}</select>` : ""}
+    </div>`;
   }
 
   function dash() {
@@ -306,17 +332,17 @@
     return controls(false) + `
       <section class="card">
         <p class="muted">${t("net")}</p>
-        <p class="big ${st.net >= 0 ? "pos" : "neg"}">${st.net < 0 ? "−" : ""}${money(Math.abs(st.net))}</p>
-        <div class="grid2">
-          <div><span class="muted">${t("inflow")}</span><br><b class="pos">${money(st.inc)}</b></div>
-          <div><span class="muted">${t("outflow")}</span><br><b class="neg">${money(st.out)}</b></div>
+        <p class="figure num">${st.net < 0 ? "−" : ""}${money(Math.abs(st.net))}</p>
+        <div class="split">
+          <div><span class="muted">${t("inflow")}</span><b class="num">${money(st.inc)}</b></div>
+          <div><span class="muted">${t("outflow")}</span><b class="num">${money(st.out)}</b></div>
         </div>
-        <p class="muted">${t("today")}: +${money(td.inc)} / −${money(td.out)}</p>
+        <p class="muted num">${t("today")}: +${money(td.inc)} / −${money(td.out)}</p>
         <p class="msg" role="alert">${esc(L.err)}</p>
       </section>
       <section class="card"><h2>${t("byCat")}</h2>
-        ${st.cats.length ? st.cats.map(([c, v]) => `<div class="cb"><span>${t("cat_" + c)}</span>
-          <div class="cb-track"><div class="cb-fill" style="width:${Math.max(3, Math.round((v / max) * 100))}%"></div></div><b>${money(v)}</b></div>`).join("")
+        ${st.cats.length ? st.cats.map(([c, v], i) => `<div class="cb"><span>${t("cat_" + c)}</span>
+          <div class="cb-track"><div class="cb-fill ${i === 0 ? "top" : ""}" style="width:${Math.max(4, Math.round((v / max) * 100))}%"></div></div><b class="num">${money(v)}</b></div>`).join("")
           : `<p class="muted">${L.busy ? t("loading") : t("noData")}</p>`}
         <p class="muted">${t("transferNote")}</p>
       </section>`;
@@ -327,14 +353,22 @@
     const nm = Object.fromEntries(S.team.map((m) => [m.user_id, m.name]));
     const rows = L.rows.filter((r) => (L.acct === "all" || r.account === L.acct) &&
       (L.type === "all" || r.type === L.type) && (L.cat === "all" || r.category === L.cat));
-    return controls(true) + `<section class="card"><h2>${t("ledger")} · ${rows.length} ${t("entries")}</h2>
-      ${L.busy ? `<p class="muted">${t("loading")}</p>` : ""}
-      ${rows.length ? rows.map((r) => `<div class="tx">
-        <div><b>${esc(r.note || t("cat_" + r.category))}</b><br>
-          <span class="muted">${esc(r.txn_date)} · ${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}${nm[r.created_by] ? " · " + esc(nm[r.created_by]) : ""}</span></div>
-        <div class="amt ${r.type === "income" ? "pos" : "neg"}">${r.type === "income" ? "+" : "−"}${money(r.amount)}
-          ${isOwner ? `<br><button class="chip" data-act="del" data-v="${r.id}">${t("del")}</button>` : ""}</div></div>`).join("")
-        : `<p class="muted">${L.busy ? "" : t("noData")}</p>`}
+    let tin = 0, tout = 0;
+    for (const r of rows) {
+      if (r.category === "transfer") continue;
+      if (r.type === "income") tin += Number(r.amount); else tout += Number(r.amount);
+    }
+    const body = rows.map((r) => `<div class="tx">
+      <span class="d num">${fmtDate(r.txn_date)}</span>
+      <div class="n"><span>${esc(r.note || t("cat_" + r.category))}</span>
+        <span class="muted">${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}${nm[r.created_by] ? " · " + esc(nm[r.created_by]) : ""}${isOwner ? `<button class="icon-btn sm" data-act="del" data-v="${r.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</span></div>
+      <span class="a num">${r.type === "income" ? numFmt(r.amount) : ""}</span>
+      <span class="a num">${r.type === "expense" ? numFmt(r.amount) : ""}</span></div>`).join("");
+    return controls(true) + `<section class="card paper span2">
+      <div class="tx head"><span>${t("colDate")}</span><span>${t("colNote")}</span><span class="a">${t("colIn")}</span><span class="a">${t("colOut")}</span></div>
+      ${L.busy ? `<p class="muted pad">${t("loading")}</p>` : ""}
+      ${rows.length ? body : `<p class="muted pad">${L.busy ? "" : t("noData")}</p>`}
+      <div class="tx foot"><span></span><span>${t("total")} · ${rows.length} ${t("entries")}</span><span class="a num">${numFmt(tin)}</span><span class="a num">${numFmt(tout)}</span></div>
       <p class="msg" role="alert">${esc(L.err)}</p></section>`;
   }
 
@@ -405,6 +439,7 @@
       render();
     } else if (act === "tab") { S.tab = v; render(); if (v === "home" || v === "ledger") loadLedger(); }
     else if (act === "acct") { S.led.acct = v; render(); }
+    else if (act === "mshift") shiftMonth(+v);
     else if (act === "del") delRow(v);
     else if (act === "logout") { await sb.auth.signOut(); }
     else if (act === "swap") { e.preventDefault(); S.mode = S.mode === "login" ? "signup" : "login"; S.msg = ""; render(); }

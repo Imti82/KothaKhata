@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -131,34 +131,14 @@
       body = dash() + `
         <section class="card">
           <h2>${esc(shop.name)}</h2>
-          <p>${t("yourRole")}: <span class="role">${t("role_" + shop.role)}</span></p>
-        </section>
-        <section class="card">
-          <h2>${t("members")}</h2>
-          ${S.team.map((m) => `
-            <div class="row"><span>${esc(m.name)}</span>
-            <span class="role">${t("role_" + m.role)}</span></div>`).join("")}
-        </section>
-        ${isOwner ? `
-        <section class="card">
-          <h2>${t("invite")}</h2>
-          <label>${t("inviteRole")}
-            <select id="inviteRole">
-              <option value="staff">${t("role_staff")}</option>
-              <option value="viewer">${t("role_viewer")}</option>
-            </select></label>
-          <button class="btn" data-act="invite">${t("createInvite")}</button>
-          ${S.invite ? `<div class="code" id="inviteCode">${esc(S.invite)}</div>
-            <button class="btn" data-act="copy">${t("copy")}</button>` : ""}
-          <p class="muted">${t("inviteHint")}</p>
-        </section>` : ""}`;
+          <p class="muted">${t("yourRole")}: ${t("role_" + shop.role)}</p>
+        </section>`;
     } else if (S.tab === "add") {
       body = addView(shop);
     } else if (S.tab === "ledger") {
       body = ledgerView(shop);
     } else {
-      body = `<section class="card"><h2>${t(S.tab)}</h2>
-        <p class="muted">${t("soon")}</p></section>`;
+      body = teamView(shop);
     }
     shell(`<main class="wrap app ${S.tab}">${body}</main><nav class="nav">${nav}</nav>`);
   }
@@ -308,6 +288,7 @@
     const [y, m] = S.led.month.split("-").map(Number);
     S.led.month = new Date(Date.UTC(y, m - 1 + d, 1)).toISOString().slice(0, 7);
     loadLedger();
+    if (S.tab === "team") loadTeamData();
   }
 
   function controls(full) {
@@ -394,6 +375,118 @@
     await loadLedger();
   }
 
+  /* ---------- team (Stage 5) ---------- */
+  const BCATS = ["rent", "utility", "repair", "inventory", "salary", "transport", "food", "other"];
+  const fmtTime = (iso) => new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dhaka" }).format(new Date(iso));
+
+  function logDetail(l) {
+    const o = l.old_data || {}, n = l.new_data || {};
+    const lab = (k, v) => {
+      if (v == null || v === "") return "—";
+      if (["amount", "paid_amount", "total"].includes(k)) return money(v);
+      const map = { category: "cat_", wallet: "wl_", type: "ty_", account: "ac_" };
+      return map[k] ? t(map[k] + v) : String(v);
+    };
+    if (l.action === "delete") {
+      return [o.note || (o.category ? t("cat_" + o.category) : o.name || ""), o.amount != null ? money(o.amount) : ""].filter(Boolean).join(" · ");
+    }
+    const skip = ["id", "shop_id", "created_at", "created_by", "closed_by"];
+    return Object.keys(n).filter((k) => !skip.includes(k) && JSON.stringify(n[k]) !== JSON.stringify(o[k]))
+      .map((k) => `${k}: ${lab(k, o[k])} → ${lab(k, n[k])}`).join(" · ");
+  }
+
+  function teamView(shop) {
+    const T = S.T, isOwner = shop.role === "owner";
+    const nm = Object.fromEntries(S.team.map((m) => [m.user_id, m.name]));
+    const members = S.team.map((m) => `<div class="row"><span>${esc(m.name)}</span><span class="actions">${
+      isOwner && m.role !== "owner"
+        ? `<select data-member="${m.user_id}" aria-label="${t("inviteRole")}" style="width:auto">${["staff", "viewer"].map((r) => `<option value="${r}" ${m.role === r ? "selected" : ""}>${t("role_" + r)}</option>`).join("")}</select>
+           <button class="icon-btn sm" data-act="rmmember" data-v="${m.user_id}" aria-label="${t("remove")}" title="${t("remove")}">${ic("trash", 16)}</button>`
+        : `<span class="role">${t("role_" + m.role)}</span>`}</span></div>`).join("");
+    let html = `<section class="card"><h2>${t("members")}</h2>${members}
+      ${isOwner ? "" : `<button class="btn" data-act="leave">${t("leave")}</button>`}</section>`;
+    if (!isOwner) return html + `<p class="muted span2">${t("ownerOnly")}</p>`;
+
+    html += `<section class="card"><h2>${t("invite")}</h2>
+      <label>${t("inviteRole")}<select id="inviteRole"><option value="staff">${t("role_staff")}</option><option value="viewer">${t("role_viewer")}</option></select></label>
+      <button class="btn" data-act="invite">${t("createInvite")}</button>
+      ${S.invite ? `<div class="code">${esc(S.invite)}</div><button class="btn" data-act="copy">${t("copy")}</button>` : ""}
+      ${T.invites.length ? `<h3 class="sub">${t("pending")}</h3>${T.invites.map((i) => `<div class="row">
+        <span><span class="num">${esc(i.code)}</span> <span class="muted">· ${t("role_" + i.role)} · ${fmtDate(i.expires_at.slice(0, 10))}</span></span>
+        <span class="actions"><button class="btn sm" data-act="copycode" data-v="${esc(i.code)}">${t("copy")}</button>
+        <button class="icon-btn sm" data-act="revoke" data-v="${i.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button></span></div>`).join("")}` : ""}
+      <p class="muted">${t("inviteHint")}</p></section>`;
+
+    html += `<section class="card"><h2>${t("budgets")}</h2><p class="muted">${t("budgetsHint")}</p>
+      ${BCATS.map((c) => `<label class="bud"><span>${t("cat_" + c)}</span><input type="number" inputmode="decimal" min="0" step="1" data-bud="${c}" value="${T.budgets[c] ?? ""}" placeholder="—"></label>`).join("")}</section>`;
+
+    html += `<section class="card"><div class="row"><h2>${t("byPerson")}</h2><div class="stepper">
+        <button class="icon-btn" data-act="mshift" data-v="-1" aria-label="${t("prev")}">${ic("prev")}</button>
+        <b class="month">${monthLabel()}</b>
+        <button class="icon-btn" data-act="mshift" data-v="1" aria-label="${t("next")}">${ic("next")}</button></div></div>
+      <div class="pt head"><span>${t("colPerson")}</span><span class="a">${t("entries")}</span><span class="a">${t("colIn")}</span><span class="a">${t("colOut")}</span></div>
+      ${T.staff.length ? T.staff.map((r) => `<div class="pt"><span>${esc(r.full_name || nm[r.member_id] || "—")}</span><span class="a num">${numFmt(r.entries)}</span><span class="a num">${numFmt(r.total_in)}</span><span class="a num">${numFmt(r.total_out)}</span></div>`).join("")
+        : `<p class="muted">${T.busy ? t("loading") : t("noData")}</p>`}</section>`;
+
+    html += `<section class="card span2"><h2>${t("activity")}</h2>
+      ${T.log.length ? T.log.map((l) => {
+        const who = esc(nm[l.actor_id] || "—"), what = t("tbl_" + l.table_name), verb = t(l.action === "delete" ? "deleted" : "edited");
+        return `<div class="log"><span class="muted num">${fmtTime(l.created_at)}</span><span><b>${who}</b> ${lang === "bn" ? `${what} ${verb}` : `${verb} ${what}`}<br><span class="muted num">${esc(logDetail(l))}</span></span></div>`;
+      }).join("") : `<p class="muted">${T.busy ? t("loading") : t("noActivity")}</p>`}</section>
+      <p class="msg span2" role="alert">${esc(T.err)}</p>`;
+    return html;
+  }
+
+  async function loadTeamData() {
+    const T = S.T;
+    if (!S.shopId || !curShop() || curShop().role !== "owner") return;
+    T.busy = true; T.err = ""; render();
+    const [y, m] = S.led.month.split("-").map(Number);
+    const from = `${S.led.month}-01`, to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const [inv, bud, stf, log] = await Promise.all([
+      sb.from("shop_invites").select("id, code, role, expires_at").eq("shop_id", S.shopId).eq("status", "pending").gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }),
+      sb.from("budgets").select("category, monthly_limit").eq("shop_id", S.shopId),
+      sb.rpc("staff_summary", { p_shop: S.shopId, p_from: from, p_to: to }),
+      sb.from("activity_log").select("id, actor_id, table_name, action, old_data, new_data, created_at").eq("shop_id", S.shopId).order("created_at", { ascending: false }).limit(50)
+    ]);
+    T.invites = inv.data || [];
+    T.budgets = Object.fromEntries((bud.data || []).map((b) => [b.category, b.monthly_limit]));
+    T.staff = stf.data || [];
+    T.log = log.data || [];
+    T.err = (inv.error || bud.error || stf.error || log.error || {}).message || "";
+    T.busy = false; render();
+  }
+
+  async function saveBudget(cat, raw) {
+    const v = Number(raw);
+    const r = v > 0
+      ? await sb.from("budgets").upsert({ shop_id: S.shopId, category: cat, monthly_limit: v }, { onConflict: "shop_id,category" })
+      : await sb.from("budgets").delete().eq("shop_id", S.shopId).eq("category", cat);
+    if (r.error) { S.T.err = r.error.message; return render(); }
+    if (v > 0) S.T.budgets[cat] = v; else delete S.T.budgets[cat];
+  }
+  async function setRole(uid, role) {
+    const { error } = await sb.from("shop_members").update({ role }).eq("shop_id", S.shopId).eq("user_id", uid);
+    if (error) S.T.err = error.message;
+    await loadTeam(); render();
+  }
+  async function removeMember(uid) {
+    if (!confirm(t("rmAsk"))) return;
+    const { error } = await sb.from("shop_members").delete().eq("shop_id", S.shopId).eq("user_id", uid);
+    if (error) S.T.err = error.message;
+    await loadTeam(); render();
+  }
+  async function leaveShop() {
+    if (!confirm(t("leaveAsk"))) return;
+    const { error } = await sb.from("shop_members").delete().eq("shop_id", S.shopId).eq("user_id", S.user.id);
+    if (error) { S.T.err = error.message; return render(); }
+    S.shopId = null; S.tab = "home"; await load();
+  }
+  async function revokeInvite(id) {
+    await sb.from("shop_invites").update({ status: "revoked" }).eq("id", id);
+    loadTeamData();
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -426,6 +519,7 @@
       .insert({ shop_id: S.shopId, role }).select("code").single();
     S.invite = error ? error.message : data.code;
     render();
+    loadTeamData();
   }
 
   /* ---------- events (one listener each, so re-rendering is safe) ---------- */
@@ -437,9 +531,13 @@
     else if (act === "theme") {
       setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
       render();
-    } else if (act === "tab") { S.tab = v; render(); if (v === "home" || v === "ledger") loadLedger(); }
+    } else if (act === "tab") { S.tab = v; render(); if (v === "home" || v === "ledger") loadLedger(); else if (v === "team") { loadTeam().then(render); loadTeamData(); } }
     else if (act === "acct") { S.led.acct = v; render(); }
     else if (act === "mshift") shiftMonth(+v);
+    else if (act === "rmmember") removeMember(v);
+    else if (act === "revoke") revokeInvite(v);
+    else if (act === "leave") leaveShop();
+    else if (act === "copycode") { try { await navigator.clipboard.writeText(v); a.textContent = t("copied"); } catch (_) {} }
     else if (act === "del") delRow(v);
     else if (act === "logout") { await sb.auth.signOut(); }
     else if (act === "swap") { e.preventDefault(); S.mode = S.mode === "login" ? "signup" : "login"; S.msg = ""; render(); }
@@ -456,6 +554,9 @@
   });
 
   app.addEventListener("change", async (e) => {
+    const d = e.target.dataset;
+    if (d.member) { await setRole(d.member, e.target.value); return; }
+    if (d.bud) { await saveBudget(d.bud, e.target.value); return; }
     if (e.target.id !== "shopPick") return;
     S.shopId = e.target.value;
     localStorage.setItem("shop", S.shopId);

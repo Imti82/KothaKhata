@@ -145,6 +145,18 @@ input:hover, select:hover, textarea:hover { border-color: var(--t3); }
 .nav button[aria-current="page"] { color: var(--accent-ink); font-weight: 500; }
 
 /* wide screens: sidebar and two columns */
+
+/* Stage 5: team */
+.actions { display: flex; align-items: center; gap: 8px; }
+.actions .icon-btn.sm { margin: 0; }
+.sub { margin: 4px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--t2); }
+.btn.sm { min-height: 32px; padding: 0 12px; font-size: 14px; }
+.bud { grid-template-columns: 1fr 144px; align-items: center; font-weight: 400; color: var(--t1); font-size: 16px; }
+.pt { display: grid; grid-template-columns: minmax(0, 1fr) 40px 72px 72px; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.pt.head { font-size: 12px; color: var(--t3); }
+.pt .a { text-align: right; }
+.log { display: grid; grid-template-columns: 88px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.log .muted { font-size: 12px; overflow-wrap: anywhere; }
 @media (min-width: 1024px) {
   body { padding-bottom: 32px; }
   .bar { padding-left: 24px; padding-right: 24px; }
@@ -156,7 +168,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--t3); }
   .nav button[aria-current="page"] { background: var(--raised); color: var(--t1); }
   .nav button[aria-current="page"] .ic { color: var(--accent-ink); }
   .wrap.app { max-width: 1200px; margin: 0 0 0 240px; padding: 24px 32px; }
-  .wrap.home { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wrap.home, .wrap.team { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wrap.add { max-width: 560px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

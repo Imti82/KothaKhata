@@ -86,5 +86,22 @@ Object.assign(I18N.en, {
 
 Object.assign(I18N.bn, { colDate: "তারিখ", colNote: "বিবরণ", colIn: "আয়", colOut: "খরচ", total: "মোট", prev: "আগের মাস", next: "পরের মাস" });
 Object.assign(I18N.en, { colDate: "Date", colNote: "Details", colIn: "In", colOut: "Out", total: "Total", prev: "Previous month", next: "Next month" });
+
+Object.assign(I18N.bn, {
+  leave: "দোকান ছাড়ুন", leaveAsk: "এই দোকান ছেড়ে যাবেন?", rmAsk: "এই সদস্যকে সরাবেন?",
+  ownerOnly: "আমন্ত্রণ, বাজেট ও কার্যকলাপ শুধু মালিক দেখতে পান", pending: "অপেক্ষমাণ কোড",
+  budgets: "মাসিক বাজেট", budgetsHint: "প্রতিটি খরচের ধরনের মাসিক সীমা দিন, খালি রাখলে সীমা নেই",
+  byPerson: "ব্যক্তি অনুযায়ী", colPerson: "ব্যক্তি", activity: "কার্যকলাপ", noActivity: "এখনও কোনো সম্পাদনা বা মুছে ফেলা নেই",
+  edited: "সম্পাদনা করেছেন", deleted: "মুছেছেন",
+  tbl_transactions: "এন্ট্রি", tbl_dues: "বাকি", tbl_cash_closings: "নগদ হিসাব", tbl_invoices: "ইনভয়েস", tbl_contacts: "যোগাযোগ"
+});
+Object.assign(I18N.en, {
+  leave: "Leave shop", leaveAsk: "Leave this shop?", rmAsk: "Remove this member?",
+  ownerOnly: "Invites, budgets and activity are visible to the owner only", pending: "Pending codes",
+  budgets: "Monthly budgets", budgetsHint: "Set a monthly limit per spending category, leave empty for no limit",
+  byPerson: "By person", colPerson: "Person", activity: "Activity", noActivity: "No edits or deletions yet",
+  edited: "edited", deleted: "deleted",
+  tbl_transactions: "an entry", tbl_dues: "a due", tbl_cash_closings: "a cash closing", tbl_invoices: "an invoice", tbl_contacts: "a contact"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

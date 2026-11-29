@@ -1,0 +1,472 @@
+(() => {
+  const app = document.getElementById("app");
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const cfg = window.APP_CONFIG || {};
+  const ready = !!cfg.SUPABASE_URL && !!cfg.SUPABASE_KEY &&
+    !cfg.SUPABASE_URL.includes("YOUR-") && !cfg.SUPABASE_KEY.includes("YOUR_");
+  const sb = ready ? supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY) : null;
+
+  const S = {
+    user: null, shops: [], shopId: localStorage.getItem("shop"),
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+  };
+
+  /* ---------- theme and language ---------- */
+  const setTheme = (v) => {
+    document.documentElement.dataset.theme = v;
+    localStorage.setItem("theme", v);
+  };
+  setTheme(localStorage.getItem("theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  document.documentElement.lang = lang;
+
+  const setLang = (l) => {
+    lang = l;
+    localStorage.setItem("lang", l);
+    document.documentElement.lang = l;
+    if (S.user) sb.from("profiles").update({ language: l }).eq("id", S.user.id).then(() => {});
+    render();
+  };
+
+  /* ---------- small view helpers ---------- */
+  const ICONS = {
+    home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
+    add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+    ledger: '<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2V3zM9 8h6M9 12h6"/>',
+    team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>'
+  };
+
+  const bar = () => `
+    <header class="bar">
+      <span class="logo">${t("app")}</span>
+      ${S.user && S.shops.length > 1 ? `
+        <select id="shopPick" aria-label="${t("shop")}">
+          ${S.shops.map((s) => `<option value="${s.id}" ${s.id === S.shopId ? "selected" : ""}>${esc(s.name)}</option>`).join("")}
+        </select>` : ""}
+      <button class="chip" data-act="lang" data-v="bn" aria-pressed="${lang === "bn"}">বাংলা</button>
+      <button class="chip" data-act="lang" data-v="en" aria-pressed="${lang === "en"}">EN</button>
+      <button class="chip" data-act="theme" aria-label="${t("theme")}">
+        ${document.documentElement.dataset.theme === "dark" ? "☀" : "☾"}
+      </button>
+      ${S.user ? `<button class="chip" data-act="logout">${t("logout")}</button>` : ""}
+    </header>`;
+
+  const shell = (inner) => { app.innerHTML = bar() + inner; };
+  const setMsg = (m) => { S.msg = m; const el = $("#msg"); if (el) el.textContent = m; };
+  const curShop = () => S.shops.find((s) => s.id === S.shopId);
+
+  /* ---------- screens ---------- */
+  function render() {
+    if (!ready) return shell(`<main class="wrap"><section class="card"><h2>${t("app")}</h2><p>${t("setup")}</p></section></main>`);
+    if (S.loading) return shell(`<main class="wrap"><p class="muted">${t("loading")}</p></main>`);
+    if (!S.user) return authView();
+    if (!S.shops.length) return onboardView();
+    return mainView();
+  }
+
+  function authView() {
+    const su = S.mode === "signup";
+    shell(`
+      <main class="wrap">
+        <div class="brand"><h1>${t("app")}</h1><p>${t("tagline")}</p></div>
+        <form class="card" data-form="auth">
+          ${su ? `<label>${t("name")}<input name="name" required maxlength="100" autocomplete="name"></label>` : ""}
+          <label>${t("email")}<input name="email" type="email" required autocomplete="email"></label>
+          <label>${t("password")}<input name="password" type="password" required minlength="6"
+            autocomplete="${su ? "new-password" : "current-password"}"></label>
+          <button class="btn primary">${su ? t("signup") : t("login")}</button>
+          <p class="msg" id="msg" role="alert">${esc(S.msg)}</p>
+          <p class="alt">${su ? t("haveAccount") : t("noAccount")}
+            <a href="#" data-act="swap">${su ? t("login") : t("signup")}</a></p>
+        </form>
+      </main>`);
+  }
+
+  function onboardView() {
+    shell(`
+      <main class="wrap">
+        <div class="brand"><h1>${t("welcome")}</h1><p>${t("welcomeSub")}</p></div>
+        <form class="card" data-form="create">
+          <h2>${t("createShop")}</h2>
+          <label>${t("shopName")}<input name="name" required maxlength="100"></label>
+          <button class="btn primary">${t("create")}</button>
+        </form>
+        <form class="card" data-form="join">
+          <h2>${t("joinShop")}</h2>
+          <label>${t("code")}<input name="code" required maxlength="20" autocapitalize="off" autocomplete="off"></label>
+          <button class="btn">${t("join")}</button>
+          <p class="msg" id="msg" role="alert">${esc(S.msg)}</p>
+        </form>
+      </main>`);
+  }
+
+  function mainView() {
+    const shop = curShop();
+    const isOwner = shop.role === "owner";
+    const nav = ["home", "add", "ledger", "team"].map((k) => `
+      <button data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>${t(k)}
+      </button>`).join("");
+
+    let body;
+    if (S.tab === "home") {
+      body = dash() + `
+        <section class="card">
+          <h2>${esc(shop.name)}</h2>
+          <p>${t("yourRole")}: <span class="pill">${t("role_" + shop.role)}</span></p>
+        </section>
+        <section class="card">
+          <h2>${t("members")}</h2>
+          ${S.team.map((m) => `
+            <div class="row"><span>${esc(m.name)}</span>
+            <span class="pill">${t("role_" + m.role)}</span></div>`).join("")}
+        </section>
+        ${isOwner ? `
+        <section class="card">
+          <h2>${t("invite")}</h2>
+          <label>${t("inviteRole")}
+            <select id="inviteRole">
+              <option value="staff">${t("role_staff")}</option>
+              <option value="viewer">${t("role_viewer")}</option>
+            </select></label>
+          <button class="btn" data-act="invite">${t("createInvite")}</button>
+          ${S.invite ? `<div class="code" id="inviteCode">${esc(S.invite)}</div>
+            <button class="btn" data-act="copy">${t("copy")}</button>` : ""}
+          <p class="muted">${t("inviteHint")}</p>
+        </section>` : ""}`;
+    } else if (S.tab === "add") {
+      body = addView(shop);
+    } else if (S.tab === "ledger") {
+      body = ledgerView(shop);
+    } else {
+      const stage = { team: 5 }[S.tab];
+      body = `<section class="card"><h2>${t(S.tab)}</h2>
+        <p class="muted">${t("soon")} · ${t("stage")} ${stage}</p></section>`;
+    }
+    shell(`<main class="wrap">${body}</main><nav class="nav">${nav}</nav>`);
+  }
+
+  /* ---------- add entry (Stage 3) ---------- */
+  const TYPES = ["income", "expense"];
+  const CATS = ["sales", "rent_received", "service_income", "other_income", "rent", "utility",
+    "repair", "inventory", "salary", "transport", "food", "transfer", "other"];
+  const WALLETS = ["cash", "bkash", "nagad", "rocket", "bank", "other"];
+  const ACCTS = ["business", "personal"];
+  const freshAdd = (extra = {}) => ({ text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0, ...extra });
+
+  function addView(shop) {
+    if (shop.role === "viewer")
+      return `<section class="card"><h2>${t("add")}</h2><p class="muted">${t("viewerNoAdd")}</p></section>`;
+    const A = S.add;
+    if (A.entries) return confirmView();
+    return `<section class="card">
+      <h2>${t("addTitle")}</h2>
+      <p class="muted">${t("addHint")}</p>
+      ${A.saved ? `<p class="ok">${t("saved")}: ${A.saved}</p>` : ""}
+      <div class="row" style="justify-content:flex-start">
+        <span class="muted">${t("speakIn")}</span>
+        <button class="chip" data-act="vlang" data-v="bn" aria-pressed="${S.voice === "bn"}">বাংলা</button>
+        <button class="chip" data-act="vlang" data-v="en" aria-pressed="${S.voice === "en"}">English</button>
+      </div>
+      <textarea id="addText" rows="3" maxlength="600" placeholder="${esc(t("addExample"))}">${esc(A.text)}</textarea>
+      <div class="row">
+        <button class="btn mic ${A.listening ? "on" : ""}" data-act="mic">${A.listening ? t("listening") : t("speak")}</button>
+        <button class="btn primary" data-act="parse" ${A.busy ? "disabled" : ""}>${A.busy ? t("thinking") : t("parse")}</button>
+      </div>
+      <p class="msg" role="alert">${esc(A.err)}</p></section>`;
+  }
+
+  function confirmView() {
+    const A = S.add;
+    const sel = (i, f, opts, pre) => `<select data-e="${i}" data-f="${f}" aria-label="${f}">${opts.map((o) =>
+      `<option value="${o}" ${A.entries[i][f] === o ? "selected" : ""}>${t(pre + o)}</option>`).join("")}</select>`;
+    return `<section class="card"><h2>${t("confirm")}</h2><p class="muted">${t("confirmHint")}</p></section>` +
+      A.entries.map((e, i) => `<section class="card entry">
+        <div class="grid2">${sel(i, "type", TYPES, "ty_")}
+          <input data-e="${i}" data-f="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(e.amount)}"></div>
+        <div class="grid2">${sel(i, "category", CATS, "cat_")}${sel(i, "wallet", WALLETS, "wl_")}</div>
+        <div class="grid2">${sel(i, "account", ACCTS, "ac_")}
+          <input data-e="${i}" data-f="txn_date" type="date" value="${esc(e.txn_date)}"></div>
+        <input data-e="${i}" data-f="note" maxlength="300" value="${esc(e.note)}" placeholder="${t("note")}">
+        <button class="btn" data-act="drop" data-v="${i}">${t("remove")}</button></section>`).join("") +
+      `<p class="msg" role="alert">${esc(A.err)}</p>
+       <div class="row"><button class="btn" data-act="back">${t("back")}</button>
+       <button class="btn primary" data-act="save" ${A.busy ? "disabled" : ""}>${t("saveAll")}</button></div>`;
+  }
+
+  let rec = null;
+  function mic() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const A = S.add;
+    if (A.listening && rec) { rec.stop(); return; }   // tap again to stop
+    if (!SR) { A.err = t("noSpeech"); return render(); }
+    const box = $("#addText");
+    const base = (box ? box.value : A.text).trim();
+    A.text = base;
+    rec = new SR();
+    rec.lang = S.voice === "bn" ? "bn-BD" : "en-US";   // voice language is separate from the screen language
+    rec.interimResults = true;      // show words as they are heard
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (ev) => {
+      // each event carries everything heard so far, so REPLACE (never append) to avoid repeats
+      const heard = Array.from(ev.results).map((x) => x[0].transcript).join(" ").trim();
+      A.text = (base + " " + heard).trim();
+      A.src = "voice";
+      const el = $("#addText");
+      if (el) el.value = A.text;
+    };
+    rec.onerror = (ev) => {
+      if (ev.error === "aborted") return;
+      A.err = ev.error === "no-speech" ? t("noSpeechHeard") : t("micError") + " " + ev.error;
+    };
+    rec.onend = () => { A.listening = false; rec = null; render(); };
+    A.listening = true; A.err = ""; A.saved = 0; render();
+    try { rec.start(); } catch (_) { A.listening = false; rec = null; render(); }
+  }
+
+  async function parse() {
+    const A = S.add;
+    const box = $("#addText");
+    A.text = (box ? box.value : A.text).trim();
+    if (!A.text) { A.err = t("emptyText"); return render(); }
+    A.busy = true; A.err = ""; A.saved = 0; render();
+    try {
+      const call = sb.functions.invoke("bright-task", { body: { text: A.text } });
+      const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("Timed out after 40 seconds. Check the function logs in Supabase.")), 40000));
+      const { data, error } = await Promise.race([call, timeout]);
+      if (error) throw new Error(error.message);
+      if (!data || data.error || !data.entries || !data.entries.length) throw new Error((data && data.error) || t("parseFail"));
+      A.entries = data.entries;
+    } catch (err) {
+      A.err = err.message || String(err);
+    } finally {
+      A.busy = false;
+      render();
+    }
+  }
+
+  async function saveEntries() {
+    const A = S.add;
+    const rows = A.entries.filter((e) => Number(e.amount) > 0).map((e) => ({
+      shop_id: S.shopId, type: e.type, category: e.category, amount: Number(e.amount),
+      note: String(e.note || "").trim() || null, account: e.account, wallet: e.wallet,
+      txn_date: e.txn_date || undefined, source: A.src
+    }));
+    if (!rows.length || rows.length !== A.entries.length) { A.err = t("amountNeeded"); return render(); }
+    A.busy = true; A.err = ""; render();
+    const { error } = await sb.from("transactions").insert(rows);
+    if (error) { A.busy = false; A.err = error.message; return render(); }
+    S.add = freshAdd({ saved: rows.length });
+    render();
+    loadLedger();
+  }
+
+  /* ---------- dashboard and ledger (Stage 4) ---------- */
+  const money = (n) => "৳" + new Intl.NumberFormat(lang === "bn" ? "bn-BD" : "en-US", { maximumFractionDigits: 2 }).format(n);
+  const todayStr = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+
+  function stats(rows) {
+    let inc = 0, out = 0; const cats = {};
+    for (const r of rows) {
+      if (r.category === "transfer") continue;
+      if (S.led.acct !== "all" && r.account !== S.led.acct) continue;
+      const a = Number(r.amount);
+      if (r.type === "income") inc += a;
+      else { out += a; cats[r.category] = (cats[r.category] || 0) + a; }
+    }
+    return { inc, out, net: inc - out, cats: Object.entries(cats).sort((a, b) => b[1] - a[1]) };
+  }
+
+  function controls(full) {
+    const L = S.led;
+    const chip = (v) => `<button class="chip" data-act="acct" data-v="${v}" aria-pressed="${L.acct === v}">${v === "all" ? t("all") : t("ac_" + v)}</button>`;
+    const opt = (v, label, cur) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
+    return `<section class="card">
+      <div class="grid2">
+        <label>${t("month")}<input type="month" data-led="month" value="${L.month}"></label>
+        <div><span class="lbl">${t("account")}</span>
+          <div class="row" style="justify-content:flex-start;flex-wrap:wrap">${chip("business")}${chip("personal")}${chip("all")}</div></div>
+      </div>
+      ${full ? `<div class="grid2">
+        <label>${t("typeLbl")}<select data-led="type">${opt("all", t("all"), L.type)}${opt("income", t("ty_income"), L.type)}${opt("expense", t("ty_expense"), L.type)}</select></label>
+        <label>${t("catLbl")}<select data-led="cat">${opt("all", t("all"), L.cat)}${CATS.map((c) => opt(c, t("cat_" + c), L.cat)).join("")}</select></label>
+      </div>` : ""}</section>`;
+  }
+
+  function dash() {
+    const L = S.led, st = stats(L.rows), td = stats(L.rows.filter((r) => r.txn_date === todayStr()));
+    const max = st.cats.length ? st.cats[0][1] : 1;
+    return controls(false) + `
+      <section class="card">
+        <p class="muted">${t("net")}</p>
+        <p class="big ${st.net >= 0 ? "pos" : "neg"}">${st.net < 0 ? "−" : ""}${money(Math.abs(st.net))}</p>
+        <div class="grid2">
+          <div><span class="muted">${t("inflow")}</span><br><b class="pos">${money(st.inc)}</b></div>
+          <div><span class="muted">${t("outflow")}</span><br><b class="neg">${money(st.out)}</b></div>
+        </div>
+        <p class="muted">${t("today")}: +${money(td.inc)} / −${money(td.out)}</p>
+        <p class="msg" role="alert">${esc(L.err)}</p>
+      </section>
+      <section class="card"><h2>${t("byCat")}</h2>
+        ${st.cats.length ? st.cats.map(([c, v]) => `<div class="cb"><span>${t("cat_" + c)}</span>
+          <div class="cb-track"><div class="cb-fill" style="width:${Math.max(3, Math.round((v / max) * 100))}%"></div></div><b>${money(v)}</b></div>`).join("")
+          : `<p class="muted">${L.busy ? t("loading") : t("noData")}</p>`}
+        <p class="muted">${t("transferNote")}</p>
+      </section>`;
+  }
+
+  function ledgerView(shop) {
+    const L = S.led, isOwner = shop.role === "owner";
+    const nm = Object.fromEntries(S.team.map((m) => [m.user_id, m.name]));
+    const rows = L.rows.filter((r) => (L.acct === "all" || r.account === L.acct) &&
+      (L.type === "all" || r.type === L.type) && (L.cat === "all" || r.category === L.cat));
+    return controls(true) + `<section class="card"><h2>${t("ledger")} · ${rows.length} ${t("entries")}</h2>
+      ${L.busy ? `<p class="muted">${t("loading")}</p>` : ""}
+      ${rows.length ? rows.map((r) => `<div class="tx">
+        <div><b>${esc(r.note || t("cat_" + r.category))}</b><br>
+          <span class="muted">${esc(r.txn_date)} · ${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}${nm[r.created_by] ? " · " + esc(nm[r.created_by]) : ""}</span></div>
+        <div class="amt ${r.type === "income" ? "pos" : "neg"}">${r.type === "income" ? "+" : "−"}${money(r.amount)}
+          ${isOwner ? `<br><button class="chip" data-act="del" data-v="${r.id}">${t("del")}</button>` : ""}</div></div>`).join("")
+        : `<p class="muted">${L.busy ? "" : t("noData")}</p>`}
+      <p class="msg" role="alert">${esc(L.err)}</p></section>`;
+  }
+
+  async function loadLedger() {
+    const L = S.led;
+    if (!S.shopId || !/^\d{4}-\d{2}$/.test(L.month)) return;
+    const [y, m] = L.month.split("-").map(Number);
+    const from = `${L.month}-01`, to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    L.busy = true; L.err = ""; render();
+    const { data, error } = await sb.from("transactions")
+      .select("id, type, category, amount, note, wallet, account, txn_date, created_by")
+      .eq("shop_id", S.shopId).gte("txn_date", from).lte("txn_date", to)
+      .order("txn_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
+    L.busy = false;
+    if (error) L.err = error.message; else L.rows = data;
+    render();
+  }
+
+  async function delRow(id) {
+    if (!confirm(t("delAsk"))) return;
+    const { error } = await sb.from("transactions").delete().eq("id", id);
+    if (error) S.led.err = error.message;
+    await loadLedger();
+  }
+
+  /* ---------- data ---------- */
+  async function loadTeam() {
+    S.team = [];
+    if (!S.shopId) return;
+    const { data: m } = await sb.from("shop_members").select("user_id, role").eq("shop_id", S.shopId);
+    const ids = (m || []).map((x) => x.user_id);
+    const { data: p } = ids.length
+      ? await sb.from("profiles").select("id, full_name").in("id", ids)
+      : { data: [] };
+    const nm = Object.fromEntries((p || []).map((x) => [x.id, x.full_name]));
+    S.team = (m || []).map((x) => ({ ...x, name: nm[x.user_id] || "—" }));
+  }
+
+  async function load() {
+    S.loading = true; render();
+    const { data } = await sb.from("shop_members")
+      .select("role, shops(id, name)").eq("user_id", S.user.id);
+    S.shops = (data || []).filter((r) => r.shops)
+      .map((r) => ({ id: r.shops.id, name: r.shops.name, role: r.role }));
+    if (!S.shops.find((s) => s.id === S.shopId)) S.shopId = S.shops[0] ? S.shops[0].id : null;
+    if (S.shopId) localStorage.setItem("shop", S.shopId);
+    await loadTeam();
+    S.loading = false; render();
+    loadLedger();
+  }
+
+  async function createInvite() {
+    const role = $("#inviteRole").value;
+    const { data, error } = await sb.from("shop_invites")
+      .insert({ shop_id: S.shopId, role }).select("code").single();
+    S.invite = error ? error.message : data.code;
+    render();
+  }
+
+  /* ---------- events (one listener each, so re-rendering is safe) ---------- */
+  app.addEventListener("click", async (e) => {
+    const a = e.target.closest("[data-act]");
+    if (!a) return;
+    const act = a.dataset.act, v = a.dataset.v;
+    if (act === "lang") setLang(v);
+    else if (act === "theme") {
+      setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+      render();
+    } else if (act === "tab") { S.tab = v; render(); if (v === "home" || v === "ledger") loadLedger(); }
+    else if (act === "acct") { S.led.acct = v; render(); }
+    else if (act === "del") delRow(v);
+    else if (act === "logout") { await sb.auth.signOut(); }
+    else if (act === "swap") { e.preventDefault(); S.mode = S.mode === "login" ? "signup" : "login"; S.msg = ""; render(); }
+    else if (act === "invite") createInvite();
+    else if (act === "vlang") { S.add.text = ($("#addText") ? $("#addText").value : S.add.text); S.voice = v; localStorage.setItem("voiceLang", v); render(); }
+    else if (act === "mic") mic();
+    else if (act === "parse") parse();
+    else if (act === "drop") { S.add.entries.splice(+v, 1); if (!S.add.entries.length) S.add.entries = null; render(); }
+    else if (act === "back") { S.add.entries = null; S.add.err = ""; render(); }
+    else if (act === "save") saveEntries();
+    else if (act === "copy") {
+      try { await navigator.clipboard.writeText(S.invite); a.textContent = t("copied"); } catch (_) {}
+    }
+  });
+
+  app.addEventListener("change", async (e) => {
+    if (e.target.id !== "shopPick") return;
+    S.shopId = e.target.value;
+    localStorage.setItem("shop", S.shopId);
+    S.invite = "";
+    await loadTeam(); render(); loadLedger();
+  });
+
+  app.addEventListener("input", (e) => {
+    const el = e.target;
+    if (el.dataset.led) { S.led[el.dataset.led] = el.value; if (el.dataset.led === "month") loadLedger(); else render(); }
+    else if (el.id === "addText") S.add.text = el.value;
+    else if (el.dataset.e !== undefined) S.add.entries[+el.dataset.e][el.dataset.f] = el.value;
+  });
+
+  app.addEventListener("submit", async (e) => {
+    const kind = e.target.dataset.form;
+    if (!kind) return;
+    e.preventDefault();
+    const f = new FormData(e.target);
+    setMsg(t("loading"));
+    if (kind === "auth") {
+      const email = String(f.get("email")).trim(), password = String(f.get("password"));
+      const r = S.mode === "signup"
+        ? await sb.auth.signUp({ email, password, options: { data: { full_name: String(f.get("name")).trim() } } })
+        : await sb.auth.signInWithPassword({ email, password });
+      if (r.error) return setMsg(r.error.message);
+      if (S.mode === "signup" && !r.data.session) setMsg(t("checkEmail"));
+    } else if (kind === "create") {
+      const { data, error } = await sb.rpc("create_shop", { p_name: String(f.get("name")) });
+      if (error) return setMsg(error.message);
+      S.shopId = data; await load();
+    } else if (kind === "join") {
+      const { data, error } = await sb.rpc("join_shop", { p_code: String(f.get("code")) });
+      if (error) return setMsg(error.message);
+      S.shopId = data; await load();
+    }
+  });
+
+  /* ---------- start ---------- */
+  if (sb) {
+    sb.auth.onAuthStateChange((_event, session) => {
+      // run outside the callback: calling Supabase inside it can hang
+      setTimeout(() => {
+        S.user = session ? session.user : null;
+        S.msg = "";
+        if (S.user) load();
+        else { S.shops = []; S.team = []; S.shopId = null; render(); }
+      }, 0);
+    });
+  }
+  render();
+})();

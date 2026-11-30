@@ -103,5 +103,7 @@ Object.assign(I18N.en, {
   edited: "edited", deleted: "deleted",
   tbl_transactions: "an entry", tbl_dues: "a due", tbl_cash_closings: "a cash closing", tbl_invoices: "an invoice", tbl_contacts: "a contact"
 });
+Object.assign(I18N.bn, { micAborted: "ব্রাউজার মাইক বন্ধ করে দিয়েছে, স্ক্রিন রেকর্ডার বা মাইক ব্যবহার করা অন্য অ্যাপ বন্ধ করে আবার চেষ্টা করুন" });
+Object.assign(I18N.en, { micAborted: "The browser stopped the microphone. Close any app that uses the mic, such as a screen recorder, and try again" });
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

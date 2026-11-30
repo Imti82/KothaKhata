@@ -216,7 +216,7 @@
     };
     rec.onerror = (ev) => {
       if (ev.error === "aborted" && got) return;
-      A.err = ev.error === "no-speech" ? t("noSpeechHeard") : t("micError") + " " + ev.error;
+      A.err = ev.error === "no-speech" ? t("noSpeechHeard") : ev.error === "aborted" ? t("micAborted") : t("micError") + " " + ev.error;
     };
     rec.onend = () => { A.listening = false; rec = null; if (!got && !A.err) A.err = t("noSpeechHeard"); render(); };
     A.listening = true; A.err = ""; A.saved = 0; render();
@@ -233,7 +233,11 @@
       const call = sb.functions.invoke("bright-task", { body: { text: A.text } });
       const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("Timed out after 40 seconds. Check the function logs in Supabase.")), 40000));
       const { data, error } = await Promise.race([call, timeout]);
-      if (error) throw new Error(error.message);
+      if (error) {
+        let msg = error.message;
+        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (_) { /* keep generic message */ }
+        throw new Error(msg);
+      }
       if (!data || data.error || !data.entries || !data.entries.length) throw new Error((data && data.error) || t("parseFail"));
       A.entries = data.entries;
     } catch (err) {

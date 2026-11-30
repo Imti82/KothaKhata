@@ -235,19 +235,27 @@
     const A = S.add;
     A.busy = true; A.err = ""; A.saved = 0; render();
     try {
-      const { data: { session } } = await sb.auth.getSession();
+      let { data: { session } } = await sb.auth.getSession();
+      // refresh a login that is about to expire (a sleeping browser tab can hold an old one)
+      if (session && session.expires_at * 1000 - Date.now() < 60000) session = (await sb.auth.refreshSession()).data.session || session;
       if (!session) throw new Error(t("relogin"));
-      // plain fetch with the user's own token, so nothing can swap it for the public key
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 45000);
-      let res;
-      try {
-        res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/bright-task`, {
-          method: "POST", signal: ctl.signal,
-          headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify(payload)
-        });
-      } finally { clearTimeout(timer); }
+      const send = async (token) => {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 45000);
+        try {
+          // plain fetch with the user's own token, so nothing can swap it for the public key
+          return await fetch(`${cfg.SUPABASE_URL}/functions/v1/bright-task`, {
+            method: "POST", signal: ctl.signal,
+            headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${token}` },
+            body: JSON.stringify(payload)
+          });
+        } finally { clearTimeout(timer); }
+      };
+      let res = await send(session.access_token);
+      if (res.status === 401) {   // stale login: get a fresh token once and retry
+        const fresh = (await sb.auth.refreshSession()).data.session;
+        if (fresh) res = await send(fresh.access_token);
+      }
       const data = await res.json().catch(() => ({}));
       if (data.transcript) { A.text = data.transcript; A.heard = payload.audio ? data.transcript : ""; }
       if (data.error) throw new Error(data.error);
@@ -568,7 +576,13 @@
     else if (act === "leave") leaveShop();
     else if (act === "copycode") { try { await navigator.clipboard.writeText(v); a.textContent = t("copied"); } catch (_) {} }
     else if (act === "del") delRow(v);
-    else if (act === "logout") { await sb.auth.signOut(); }
+    else if (act === "logout") {
+      // local sign-out never waits on the server, and the stored login is cleared even if it was stale
+      try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise((r) => setTimeout(r, 2000))]); } catch (_) { /* ignore */ }
+      Object.keys(localStorage).filter((k) => k.startsWith("sb-")).forEach((k) => localStorage.removeItem(k));
+      S.user = null; S.shops = []; S.team = []; S.shopId = null; S.tab = "home"; S.msg = ""; S.invite = "";
+      render();
+    }
     else if (act === "swap") { e.preventDefault(); S.mode = S.mode === "login" ? "signup" : "login"; S.msg = ""; render(); }
     else if (act === "invite") createInvite();
     else if (act === "vlang") { S.add.text = ($("#addText") ? $("#addText").value : S.add.text); S.voice = v; localStorage.setItem("voiceLang", v); render(); }

@@ -172,3 +172,6 @@ input:hover, select:hover, textarea:hover { border-color: var(--t3); }
   .wrap.add { max-width: 560px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+.mic-btn:disabled { opacity: .6; cursor: default; }
+.heard { color: var(--t2); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }

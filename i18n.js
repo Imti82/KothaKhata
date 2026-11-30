@@ -42,7 +42,7 @@ const I18N = {
 
 Object.assign(I18N.bn, {
   addTitle: "নতুন এন্ট্রি", speakIn: "ভয়েসের ভাষা:", addHint: "বলুন বা লিখুন, যেমন: আজ দোকানের ভাড়া ৫০০০ টাকা দিলাম",
-  addExample: "আজ ৮৫০ টাকার তামার পাইপ কিনলাম", speak: "ট্যাপ করে বলুন", listening: "শুনছি, থামাতে ট্যাপ করুন",
+  addExample: "আজ ৮৫০ টাকার তামার পাইপ কিনলাম", speak: "ট্যাপ করে বলুন", listening: "রেকর্ড হচ্ছে, থামাতে ট্যাপ করুন",
   parse: "এন্ট্রি তৈরি করুন", thinking: "বুঝে নিচ্ছি…", confirm: "ঠিক আছে কিনা দেখুন",
   confirmHint: "সেভ করার আগে প্রয়োজনে বদলে নিন", note: "বিবরণ", remove: "বাদ দিন", back: "ফিরে যান",
   saveAll: "সেভ করুন", saved: "সেভ হয়েছে", viewerNoAdd: "দর্শক হিসেবে আপনি এন্ট্রি যোগ করতে পারবেন না",
@@ -58,7 +58,7 @@ Object.assign(I18N.bn, {
 });
 Object.assign(I18N.en, {
   addTitle: "New entry", speakIn: "Speak in:", addHint: "Speak or type, for example: paid 5000 taka shop rent today",
-  addExample: "Bought copper pipe for 850 taka today", speak: "Tap and speak", listening: "Listening, tap to stop",
+  addExample: "Bought copper pipe for 850 taka today", speak: "Tap and speak", listening: "Recording, tap to stop",
   parse: "Create entry", thinking: "Reading…", confirm: "Check the entry",
   confirmHint: "Edit anything that looks wrong before saving", note: "Note", remove: "Remove", back: "Back",
   saveAll: "Save", saved: "Saved", viewerNoAdd: "Viewers can't add entries",
@@ -107,5 +107,7 @@ Object.assign(I18N.bn, { micAborted: "ব্রাউজার মাইক ব�
 Object.assign(I18N.en, { micAborted: "The browser stopped the microphone. Close any app that uses the mic, such as a screen recorder, and try again" });
 Object.assign(I18N.bn, { relogin: "আবার লগইন করুন" });
 Object.assign(I18N.en, { relogin: "Please log in again" });
+Object.assign(I18N.bn, { micBlocked: "মাইক্রোফোনের অনুমতি বন্ধ আছে, ব্রাউজারের সাইট সেটিংসে মাইক চালু করুন", audioFail: "রেকর্ডিং প্রসেস করা যায়নি, আবার চেষ্টা করুন" });
+Object.assign(I18N.en, { micBlocked: "Microphone access is blocked, allow it in your browser's site settings", audioFail: "Couldn't process the recording, try again" });
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

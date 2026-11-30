@@ -149,7 +149,7 @@
     "repair", "inventory", "salary", "transport", "food", "transfer", "other"];
   const WALLETS = ["cash", "bkash", "nagad", "rocket", "bank", "other"];
   const ACCTS = ["business", "personal"];
-  const freshAdd = (extra = {}) => ({ text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0, ...extra });
+  const freshAdd = (extra = {}) => ({ heard: "", text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0, ...extra });
 
   function addView(shop) {
     if (shop.role === "viewer")
@@ -158,13 +158,9 @@
     if (A.entries) return confirmView();
     return `<section class="card">
       <div class="add-head"><h2>${t("addTitle")}</h2><p class="muted">${t("addHint")}</p></div>
-      <span class="seg" role="group" aria-label="${t("speakIn")}">
-        <button data-act="vlang" data-v="bn" aria-pressed="${S.voice === "bn"}">বাংলা</button>
-        <button data-act="vlang" data-v="en" aria-pressed="${S.voice === "en"}">English</button>
-      </span>
       <div class="mic-wrap">
-        <button class="mic-btn ${A.listening ? "on" : ""}" data-act="mic" aria-label="${A.listening ? t("listening") : t("speak")}">${ic(A.listening ? "stop" : "mic", 32)}</button>
-        <span class="mic-cap" aria-live="polite">${A.listening ? t("listening") : t("speak")}</span>
+        <button class="mic-btn ${A.listening ? "on" : ""}" data-act="mic" ${A.busy ? "disabled" : ""} aria-label="${A.listening ? t("listening") : t("speak")}">${ic(A.listening ? "stop" : "mic", 32)}</button>
+        <span class="mic-cap" aria-live="polite">${A.busy ? t("thinking") : A.listening ? t("listening") : t("speak")}</span>
       </div>
       ${A.saved ? `<p class="ok">${t("saved")}: ${A.saved}</p>` : ""}
       <textarea id="addText" rows="3" maxlength="600" placeholder="${esc(t("addExample"))}">${esc(A.text)}</textarea>
@@ -176,7 +172,7 @@
     const A = S.add;
     const sel = (i, f, opts, pre) => `<select data-e="${i}" data-f="${f}" aria-label="${f}">${opts.map((o) =>
       `<option value="${o}" ${A.entries[i][f] === o ? "selected" : ""}>${t(pre + o)}</option>`).join("")}</select>`;
-    return `<section class="card"><h2>${t("confirm")}</h2><p class="muted">${t("confirmHint")}</p></section>` +
+    return `<section class="card"><h2>${t("confirm")}</h2><p class="muted">${t("confirmHint")}</p>${A.heard ? `<p class="heard">“${esc(A.heard)}”</p>` : ""}</section>` +
       A.entries.map((e, i) => `<section class="card entry">
         <div class="grid2">${sel(i, "type", TYPES, "ty_")}
           <input data-e="${i}" data-f="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(e.amount)}"></div>
@@ -190,37 +186,81 @@
        <button class="btn primary" data-act="save" ${A.busy ? "disabled" : ""}>${t("saveAll")}</button></div>`;
   }
 
-  let rec = null;
-  function mic() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // Voice: record audio in the app, convert to WAV, let Gemini transcribe and extract entries
+  let recorder = null, stream = null, chunks = [], recTimer = null;
+
+  async function toWav(blob) {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+    ctx.close();
+    const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(audio.duration * 16000)), 16000);
+    const src = off.createBufferSource();
+    src.buffer = audio; src.connect(off.destination); src.start();
+    const pcm = (await off.startRendering()).getChannelData(0);
+    const v = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + pcm.length * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 16000, true); v.setUint32(28, 32000, true);
+    v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, pcm.length * 2, true);
+    for (let i = 0; i < pcm.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true);
+    return new Blob([v], { type: "audio/wav" });
+  }
+  const toBase64 = (blob) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+
+  async function mic() {
     const A = S.add;
-    if (A.listening && rec) { rec.stop(); return; }   // tap again to stop
-    if (!SR) { A.err = t("noSpeech"); return render(); }
-    const box = $("#addText");
-    const base = (box ? box.value : A.text).trim();
-    A.text = base;
-    rec = new SR();
-    rec.lang = S.voice === "bn" ? "bn-BD" : "en-US";   // voice language is separate from the screen language
-    rec.interimResults = true;      // show words as they are heard
-    rec.continuous = false;
-    rec.maxAlternatives = 1;
-    let got = false;
-    rec.onresult = (ev) => {
-      got = true;
-      // each event carries everything heard so far, so REPLACE (never append) to avoid repeats
-      const heard = Array.from(ev.results).map((x) => x[0].transcript).join(" ").trim();
-      A.text = (base + " " + heard).trim();
-      A.src = "voice";
-      const el = $("#addText");
-      if (el) el.value = A.text;
+    if (A.listening && recorder) { recorder.stop(); return; }   // tap again to stop
+    if (!navigator.mediaDevices || !window.MediaRecorder) { A.err = t("noSpeech"); return render(); }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { A.err = e.name === "NotReadableError" ? t("micAborted") : t("micBlocked"); return render(); }
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      clearTimeout(recTimer);
+      stream.getTracks().forEach((tr) => tr.stop());
+      const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+      recorder = null; A.listening = false;
+      if (blob.size < 2000) { A.err = t("noSpeechHeard"); return render(); }
+      A.busy = true; A.err = ""; render();
+      try { await callParser({ audio: await toBase64(await toWav(blob)), mime: "audio/wav" }); }
+      catch (e) { A.busy = false; A.err = t("audioFail"); render(); }
     };
-    rec.onerror = (ev) => {
-      if (ev.error === "aborted" && got) return;
-      A.err = ev.error === "no-speech" ? t("noSpeechHeard") : ev.error === "aborted" ? t("micAborted") : t("micError") + " " + ev.error;
-    };
-    rec.onend = () => { A.listening = false; rec = null; if (!got && !A.err) A.err = t("noSpeechHeard"); render(); };
+    recorder.start();
     A.listening = true; A.err = ""; A.saved = 0; render();
-    try { rec.start(); } catch (_) { A.listening = false; rec = null; render(); }
+    recTimer = setTimeout(() => recorder && recorder.stop(), 30000);   // 30 second limit
+  }
+
+  async function callParser(payload) {
+    const A = S.add;
+    A.busy = true; A.err = ""; A.saved = 0; render();
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) throw new Error(t("relogin"));
+      // plain fetch with the user's own token, so nothing can swap it for the public key
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 45000);
+      let res;
+      try {
+        res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/bright-task`, {
+          method: "POST", signal: ctl.signal,
+          headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify(payload)
+        });
+      } finally { clearTimeout(timer); }
+      const data = await res.json().catch(() => ({}));
+      if (data.transcript) { A.text = data.transcript; A.heard = payload.audio ? data.transcript : ""; }
+      if (data.error) throw new Error(data.error);
+      if (!res.ok) throw new Error(`${data.message || "Function error"} (${res.status})`);
+      if (!data.entries || !data.entries.length) throw new Error(t("parseFail"));
+      A.src = payload.audio ? "voice" : "text";
+      A.entries = data.entries;
+    } catch (err) {
+      A.err = err.name === "AbortError" ? "Timed out after 45 seconds" : (err.message || String(err));
+    } finally {
+      A.busy = false;
+      render();
+    }
   }
 
   async function parse() {
@@ -228,32 +268,7 @@
     const box = $("#addText");
     A.text = (box ? box.value : A.text).trim();
     if (!A.text) { A.err = t("emptyText"); return render(); }
-    A.busy = true; A.err = ""; A.saved = 0; render();
-    try {
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session) throw new Error(t("relogin"));
-      // plain fetch with the user's own token, so nothing can swap it for the public key
-      const ctl = new AbortController();
-      const timer = setTimeout(() => ctl.abort(), 40000);
-      let res;
-      try {
-        res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/bright-task`, {
-          method: "POST", signal: ctl.signal,
-          headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
-          body: JSON.stringify({ text: A.text })
-        });
-      } finally { clearTimeout(timer); }
-      const data = await res.json().catch(() => ({}));
-      if (data.error) throw new Error(data.error);
-      if (!res.ok) throw new Error(`${data.message || "Function error"} (${res.status})`);
-      if (!data.entries || !data.entries.length) throw new Error(t("parseFail"));
-      A.entries = data.entries;
-    } catch (err) {
-      A.err = err.name === "AbortError" ? "Timed out after 40 seconds" : (err.message || String(err));
-    } finally {
-      A.busy = false;
-      render();
-    }
+    return callParser({ text: A.text });
   }
 
   async function saveEntries() {

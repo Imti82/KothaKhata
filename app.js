@@ -230,7 +230,10 @@
     if (!A.text) { A.err = t("emptyText"); return render(); }
     A.busy = true; A.err = ""; A.saved = 0; render();
     try {
-      const call = sb.functions.invoke("bright-task", { body: { text: A.text } });
+      // send the logged-in token explicitly: after a page reload the client can otherwise send only the public key
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) throw new Error(t("relogin"));
+      const call = sb.functions.invoke("bright-task", { body: { text: A.text }, headers: { Authorization: `Bearer ${session.access_token}` } });
       const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("Timed out after 40 seconds. Check the function logs in Supabase.")), 40000));
       const { data, error } = await Promise.race([call, timeout]);
       if (error) {

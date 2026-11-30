@@ -105,5 +105,7 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.bn, { micAborted: "ব্রাউজার মাইক বন্ধ করে দিয়েছে, স্ক্রিন রেকর্ডার বা মাইক ব্যবহার করা অন্য অ্যাপ বন্ধ করে আবার চেষ্টা করুন" });
 Object.assign(I18N.en, { micAborted: "The browser stopped the microphone. Close any app that uses the mic, such as a screen recorder, and try again" });
+Object.assign(I18N.bn, { relogin: "আবার লগইন করুন" });
+Object.assign(I18N.en, { relogin: "Please log in again" });
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

@@ -230,21 +230,26 @@
     if (!A.text) { A.err = t("emptyText"); return render(); }
     A.busy = true; A.err = ""; A.saved = 0; render();
     try {
-      // send the logged-in token explicitly: after a page reload the client can otherwise send only the public key
       const { data: { session } } = await sb.auth.getSession();
       if (!session) throw new Error(t("relogin"));
-      const call = sb.functions.invoke("bright-task", { body: { text: A.text }, headers: { Authorization: `Bearer ${session.access_token}` } });
-      const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("Timed out after 40 seconds. Check the function logs in Supabase.")), 40000));
-      const { data, error } = await Promise.race([call, timeout]);
-      if (error) {
-        let msg = error.message;
-        try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (_) { /* keep generic message */ }
-        throw new Error(msg);
-      }
-      if (!data || data.error || !data.entries || !data.entries.length) throw new Error((data && data.error) || t("parseFail"));
+      // plain fetch with the user's own token, so nothing can swap it for the public key
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), 40000);
+      let res;
+      try {
+        res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/bright-task`, {
+          method: "POST", signal: ctl.signal,
+          headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify({ text: A.text })
+        });
+      } finally { clearTimeout(timer); }
+      const data = await res.json().catch(() => ({}));
+      if (data.error) throw new Error(data.error);
+      if (!res.ok) throw new Error(`${data.message || "Function error"} (${res.status})`);
+      if (!data.entries || !data.entries.length) throw new Error(t("parseFail"));
       A.entries = data.entries;
     } catch (err) {
-      A.err = err.message || String(err);
+      A.err = err.name === "AbortError" ? "Timed out after 40 seconds" : (err.message || String(err));
     } finally {
       A.busy = false;
       render();

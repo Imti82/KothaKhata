@@ -204,7 +204,9 @@
     rec.interimResults = true;      // show words as they are heard
     rec.continuous = false;
     rec.maxAlternatives = 1;
+    let got = false;
     rec.onresult = (ev) => {
+      got = true;
       // each event carries everything heard so far, so REPLACE (never append) to avoid repeats
       const heard = Array.from(ev.results).map((x) => x[0].transcript).join(" ").trim();
       A.text = (base + " " + heard).trim();
@@ -213,10 +215,10 @@
       if (el) el.value = A.text;
     };
     rec.onerror = (ev) => {
-      if (ev.error === "aborted") return;
+      if (ev.error === "aborted" && got) return;
       A.err = ev.error === "no-speech" ? t("noSpeechHeard") : t("micError") + " " + ev.error;
     };
-    rec.onend = () => { A.listening = false; rec = null; render(); };
+    rec.onend = () => { A.listening = false; rec = null; if (!got && !A.err) A.err = t("noSpeechHeard"); render(); };
     A.listening = true; A.err = ""; A.saved = 0; render();
     try { rec.start(); } catch (_) { A.listening = false; rec = null; render(); }
   }

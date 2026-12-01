@@ -186,3 +186,16 @@ label.crow { font-size: 16px; font-weight: 400; color: var(--t1); }
 
 .mic-btn:disabled { opacity: .6; cursor: default; }
 .heard { color: var(--t2); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+
+/* Donut chart: muted categorical palette, khata red first */
+:root { --d1: #b3261e; --d2: #2f6aa3; --d3: #2f8059; --d4: #a9791a; --d5: #6f4fa0; --d6: #55777f; }
+:root[data-theme="dark"] { --d1: #ef7a70; --d2: #6ea2d8; --d3: #6fcf9f; --d4: #d9b45a; --d5: #a98bd6; --d6: #8fb0b8; }
+.donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 24px; }
+.donut { position: relative; width: 176px; height: 176px; flex: none; margin: 0 auto; }
+.donut svg { width: 100%; height: 100%; display: block; }
+.donut-mid { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.donut-mid .muted { font-size: 12px; line-height: 16px; }
+.donut-mid b { font-size: 20px; line-height: 28px; font-weight: 500; }
+.legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 220px; display: grid; gap: 8px; }
+.legend li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; font-size: 14px; line-height: 20px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; }

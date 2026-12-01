@@ -349,7 +349,6 @@
 
   function dash() {
     const L = S.led, st = stats(L.rows), td = stats(L.rows.filter((r) => r.txn_date === todayStr()));
-    const max = st.cats.length ? st.cats[0][1] : 1;
     return controls(false) + `
       <section class="card">
         <p class="muted">${t("net")}</p>
@@ -361,12 +360,32 @@
         <p class="muted num">${t("today")}: +${money(td.inc)} / −${money(td.out)}</p>
         <p class="msg" role="alert">${esc(L.err)}</p>
       </section>
-      <section class="card"><h2>${t("byCat")}</h2>
-        ${st.cats.length ? st.cats.map(([c, v], i) => `<div class="cb"><span>${t("cat_" + c)}</span>
-          <div class="cb-track"><div class="cb-fill ${i === 0 ? "top" : ""}" style="width:${Math.max(4, Math.round((v / max) * 100))}%"></div></div><b class="num">${money(v)}</b></div>`).join("")
-          : `<p class="muted">${L.busy ? t("loading") : t("noData")}</p>`}
-        <p class="muted">${t("transferNote")}</p>
-      </section>`;
+      ${donut(st)}`;
+  }
+
+  function donut(st) {
+    const L = S.led;
+    const items = st.cats.slice(0, 5).map(([c, v]) => ({ label: t("cat_" + c), v }));
+    const rest = st.cats.slice(5).reduce((a, [, v]) => a + v, 0);
+    if (rest > 0) items.push({ label: t("cat_other"), v: rest });
+    const total = items.reduce((a, x) => a + x.v, 0);
+    if (!total) return `<section class="card"><h2>${t("byCat")}</h2><p class="muted">${L.busy ? t("loading") : t("noData")}</p><p class="muted">${t("transferNote")}</p></section>`;
+    const R = 40, C = 2 * Math.PI * R, gap = items.length > 1 ? 1.2 : 0;
+    let off = 0;
+    const arcs = items.map((x, i) => {
+      const len = (x.v / total) * C;
+      const arc = `<circle cx="50" cy="50" r="${R}" fill="none" stroke="var(--d${i + 1})" stroke-width="14" stroke-dasharray="${Math.max(0.01, len - gap)} ${C}" stroke-dashoffset="${-off}"/>`;
+      off += len;
+      return arc;
+    }).join("");
+    const pct = (v) => new Intl.NumberFormat(loc(), { style: "percent", maximumFractionDigits: 0 }).format(v / total);
+    return `<section class="card"><h2>${t("byCat")}</h2>
+      <div class="donut-wrap">
+        <div class="donut"><svg viewBox="0 0 100 100" role="img" aria-label="${t("byCat")}"><g transform="rotate(-90 50 50)">${arcs}</g></svg>
+          <div class="donut-mid"><span class="muted">${t("outflow")}</span><b class="num">${money(total)}</b></div></div>
+        <ul class="legend">${items.map((x, i) => `<li><i style="background:var(--d${i + 1})"></i><span>${x.label}</span><span class="muted num">${pct(x.v)}</span><b class="num">${money(x.v)}</b></li>`).join("")}</ul>
+      </div>
+      <p class="muted">${t("transferNote")}</p></section>`;
   }
 
   function ledgerView(shop) {

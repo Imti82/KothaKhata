@@ -109,5 +109,21 @@ Object.assign(I18N.bn, { relogin: "আবার লগইন করুন" });
 Object.assign(I18N.en, { relogin: "Please log in again" });
 Object.assign(I18N.bn, { micBlocked: "মাইক্রোফোনের অনুমতি বন্ধ আছে, ব্রাউজারের সাইট সেটিংসে মাইক চালু করুন", audioFail: "রেকর্ডিং প্রসেস করা যায়নি, আবার চেষ্টা করুন" });
 Object.assign(I18N.en, { micBlocked: "Microphone access is blocked, allow it in your browser's site settings", audioFail: "Couldn't process the recording, try again" });
+Object.assign(I18N.bn, {
+  cash: "নগদ", closeDay: "দিনের নগদ মেলান", closeHint: "রাতে ড্রয়ারের নগদ গুনে খাতার সাথে মেলান",
+  opening: "শুরুর নগদ", cashIn: "নগদ আয়", cashOut: "নগদ খরচ", expected: "ড্রয়ারে থাকার কথা", counted: "গুনে পাওয়া নগদ",
+  balanced: "মিলেছে", short: "কম", over: "বেশি", since: "শেষ গণনা", noPrev: "আগের কোনো গণনা নেই, শুরুর নগদ নিজে দিন",
+  recount: "আবার গুনুন", saveCount: "গণনা সেভ করুন", history: "আগের গণনা", countNeeded: "গুনে পাওয়া নগদের পরিমাণ দিন",
+  cashNote: "বিবরণ (ঐচ্ছিক)", noCounts: "এখনও কোনো গণনা নেই", hExp: "প্রত্যাশিত", hCnt: "গোনা", hDiff: "পার্থক্য",
+  cashHint: "নগদ ওয়ালেটের সব এন্ট্রি ধরা হয়, ব্যক্তিগত তোলাও"
+});
+Object.assign(I18N.en, {
+  cash: "Cash", closeDay: "Close the day", closeHint: "Count the drawer at night and compare it with the book",
+  opening: "Opening cash", cashIn: "Cash in", cashOut: "Cash out", expected: "Expected in drawer", counted: "Counted cash",
+  balanced: "Balanced", short: "Short", over: "Over", since: "Since last count", noPrev: "No earlier count, enter the opening cash yourself",
+  recount: "Recount", saveCount: "Save count", history: "Past counts", countNeeded: "Enter the cash you counted",
+  cashNote: "Note (optional)", noCounts: "No counts yet", hExp: "Expected", hCnt: "Counted", hDiff: "Diff",
+  cashHint: "All cash-wallet entries count, including personal withdrawals"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

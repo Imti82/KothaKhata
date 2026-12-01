@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -45,6 +45,7 @@
     home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
     add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     ledger: '<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2V3zM9 8h6M9 12h6"/>',
+    cash: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
     team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
     prev: '<path d="M15 6l-6 6 6 6"/>',
@@ -121,7 +122,7 @@
   function mainView() {
     const shop = curShop();
     const isOwner = shop.role === "owner";
-    const nav = ["home", "add", "ledger", "team"].map((k) => `
+    const nav = ["home", "add", "ledger", "cash", "team"].map((k) => `
       <button data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>
         ${ic(k)}<span>${t(k)}</span>
       </button>`).join("");
@@ -137,6 +138,8 @@
       body = addView(shop);
     } else if (S.tab === "ledger") {
       body = ledgerView(shop);
+    } else if (S.tab === "cash") {
+      body = cashView(shop);
     } else {
       body = teamView(shop);
     }
@@ -524,6 +527,93 @@
     loadTeamData();
   }
 
+  /* ---------- daily cash closing (Stage 6) ---------- */
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const nextDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10); };
+  const diffText = (d) => (Math.abs(d) < 0.005 ? t("balanced") : d < 0 ? `${t("short")} ${money(-d)}` : `${t("over")} ${money(d)}`);
+  const diffCls = (d) => (Math.abs(d) < 0.005 ? "" : d < 0 ? "short" : "over");
+
+  function cashDiff() {
+    if (S.C.counted === "") return "";
+    return diffText(Number(S.C.counted) - S.C.calc.expected);
+  }
+  function updateCashResult() { const el = $("#cashResult"); if (el) el.textContent = cashDiff(); }
+  function cashInput(el) {
+    const C = S.C, f = el.dataset.cash;
+    C[f] = el.value;
+    if (f === "date") { C.edit = false; C.counted = ""; C.note = ""; loadCash(); }
+    else if (f === "opening") {
+      const k = C.calc;
+      k.opening = Number(el.value) || 0; k.expected = r2(k.opening + k.cin - k.cout);
+      const e = $("#cashExpected"); if (e) e.textContent = money(k.expected);
+      updateCashResult();
+    } else if (f === "counted") updateCashResult();
+  }
+
+  function cashView(shop) {
+    const C = S.C, k = C.calc, ex = C.existing, canEdit = shop.role !== "viewer";
+    const row = (label, val, id) => `<div class="crow"><span>${label}</span><b class="num" ${id ? `id="${id}"` : ""}>${val}</b></div>`;
+    let card = `<section class="card"><h2>${t("closeDay")}</h2><p class="muted">${t("closeHint")}</p>
+      <label>${t("colDate")}<input type="date" data-cash="date" value="${C.date}" max="${todayStr()}"></label>`;
+    if (ex && !C.edit) {
+      const d = Number(ex.difference);
+      card += `${row(t("opening"), money(ex.opening_cash))}${row(t("cashIn"), "+" + money(ex.cash_in))}${row(t("cashOut"), "−" + money(ex.cash_out))}${row(t("expected"), money(ex.expected_cash))}${row(t("counted"), money(ex.counted_cash))}
+        <p class="cash-result ${diffCls(d)}">${diffText(d)}</p>
+        ${ex.note ? `<p class="muted">${esc(ex.note)}</p>` : ""}
+        ${canEdit ? `<button class="btn" data-act="cashedit">${t("recount")}</button>` : ""}`;
+    } else {
+      card += `<p class="muted">${k.since ? t("since") + ": " + fmtDate(k.since) : t("noPrev")}</p>
+        ${k.since ? row(t("opening"), money(k.opening)) : `<label class="crow">${t("opening")}<input type="number" inputmode="decimal" min="0" step="1" data-cash="opening" value="${k.opening || ""}" placeholder="0"></label>`}
+        ${row(t("cashIn"), "+" + money(k.cin))}${row(t("cashOut"), "−" + money(k.cout))}${row(t("expected"), money(k.expected), "cashExpected")}
+        ${canEdit ? `<label>${t("counted")}<input type="number" inputmode="decimal" min="0" step="1" data-cash="counted" value="${esc(C.counted)}"></label>
+          <p class="cash-result" id="cashResult" aria-live="polite">${esc(cashDiff())}</p>
+          <label>${t("cashNote")}<input data-cash="note" maxlength="300" value="${esc(C.note)}"></label>
+          <div class="row"><button class="btn primary" data-act="cashsave" ${C.busy ? "disabled" : ""}>${t("saveCount")}</button>${ex ? `<button class="btn" data-act="cashcancel">${t("back")}</button>` : ""}</div>`
+          : `<p class="muted">${t("viewerNoAdd")}</p>`}
+        <p class="muted">${t("cashHint")}</p>`;
+    }
+    card += `<p class="msg" role="alert">${esc(C.err)}</p></section>`;
+    const hist = `<section class="card"><h2>${t("history")}</h2>${C.history.length
+      ? `<div class="ct head"><span>${t("colDate")}</span><span class="a">${t("hExp")}</span><span class="a">${t("hCnt")}</span><span class="a">${t("hDiff")}</span></div>` +
+        C.history.map((h) => { const d = Number(h.difference); return `<div class="ct"><span class="num">${fmtDate(h.closing_date)}</span><span class="a num">${numFmt(h.expected_cash)}</span><span class="a num">${numFmt(h.counted_cash)}</span><span class="a num ${diffCls(d)}">${d > 0 ? "+" : d < 0 ? "−" : ""}${numFmt(Math.abs(d))}</span></div>`; }).join("")
+      : `<p class="muted">${C.busy ? t("loading") : t("noCounts")}</p>`}</section>`;
+    return card + hist;
+  }
+
+  async function loadCash() {
+    const C = S.C;
+    if (!S.shopId) return;
+    C.busy = true; C.err = ""; render();
+    const { data: hist, error: e1 } = await sb.from("cash_closings")
+      .select("id, closing_date, opening_cash, cash_in, cash_out, expected_cash, counted_cash, difference, note")
+      .eq("shop_id", S.shopId).order("closing_date", { ascending: false }).limit(31);
+    if (e1) { C.busy = false; C.err = e1.message; return render(); }
+    C.history = hist || [];
+    C.existing = C.history.find((h) => h.closing_date === C.date) || null;
+    const prev = C.history.find((h) => h.closing_date < C.date) || null;
+    // every cash-wallet entry since the last count leaves or enters the same drawer, personal ones included
+    const { data: tx, error: e2 } = await sb.from("transactions").select("type, amount")
+      .eq("shop_id", S.shopId).eq("wallet", "cash").gte("txn_date", prev ? nextDay(prev.closing_date) : C.date).lte("txn_date", C.date).limit(5000);
+    if (e2) { C.busy = false; C.err = e2.message; return render(); }
+    let cin = 0, cout = 0;
+    for (const r of tx || []) { if (r.type === "income") cin += Number(r.amount); else cout += Number(r.amount); }
+    cin = r2(cin); cout = r2(cout);
+    const opening = prev ? Number(prev.counted_cash) : C.existing ? Number(C.existing.opening_cash) : 0;
+    C.calc = { opening, cin, cout, expected: r2(opening + cin - cout), since: prev ? prev.closing_date : null };
+    C.busy = false; render();
+  }
+
+  async function saveCash() {
+    const C = S.C, k = C.calc, counted = Number(C.counted);
+    if (C.counted === "" || !(counted >= 0)) { C.err = t("countNeeded"); return render(); }
+    const row = { shop_id: S.shopId, closing_date: C.date, opening_cash: k.opening, cash_in: k.cin, cash_out: k.cout, expected_cash: k.expected, counted_cash: counted, note: String(C.note || "").trim() || null };
+    C.busy = true; C.err = ""; render();
+    const res = C.existing ? await sb.from("cash_closings").update(row).eq("id", C.existing.id) : await sb.from("cash_closings").insert(row);
+    if (res.error) { C.busy = false; C.err = res.error.message; return render(); }
+    C.edit = false; C.counted = ""; C.note = "";
+    await loadCash();
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -568,12 +658,15 @@
     else if (act === "theme") {
       setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
       render();
-    } else if (act === "tab") { S.tab = v; render(); if (v === "home" || v === "ledger") loadLedger(); else if (v === "team") { loadTeam().then(render); loadTeamData(); } }
+    } else if (act === "tab") { S.tab = v; render(); if (v === "home" || v === "ledger") loadLedger(); else if (v === "team") { loadTeam().then(render); loadTeamData(); } else if (v === "cash") loadCash(); }
     else if (act === "acct") { S.led.acct = v; render(); }
     else if (act === "mshift") shiftMonth(+v);
     else if (act === "rmmember") removeMember(v);
     else if (act === "revoke") revokeInvite(v);
     else if (act === "leave") leaveShop();
+    else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
+    else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
+    else if (act === "cashsave") saveCash();
     else if (act === "copycode") { try { await navigator.clipboard.writeText(v); a.textContent = t("copied"); } catch (_) {} }
     else if (act === "del") delRow(v);
     else if (act === "logout") {
@@ -605,10 +698,12 @@
     localStorage.setItem("shop", S.shopId);
     S.invite = "";
     await loadTeam(); render(); loadLedger();
+    if (S.tab === "cash") loadCash();
   });
 
   app.addEventListener("input", (e) => {
     const el = e.target;
+    if (el.dataset.cash) { cashInput(el); return; }
     if (el.dataset.led) { S.led[el.dataset.led] = el.value; if (el.dataset.led === "month") loadLedger(); else render(); }
     else if (el.id === "addText") S.add.text = el.value;
     else if (el.dataset.e !== undefined) S.add.entries[+el.dataset.e][el.dataset.f] = el.value;

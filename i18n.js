@@ -125,5 +125,13 @@ Object.assign(I18N.en, {
   cashNote: "Note (optional)", noCounts: "No counts yet", hExp: "Expected", hCnt: "Counted", hDiff: "Diff",
   cashHint: "All cash-wallet entries count, including personal withdrawals"
 });
+Object.assign(I18N.bn, {
+  pasteSms: "এসএমএস পেস্ট", smsHint: "বিকাশ বা নগদের এসএমএস পেস্ট করলেও চলবে", pasteFail: "ক্লিপবোর্ড পড়া যায়নি, লেখার বাক্সে পেস্ট করুন",
+  trxid: "ট্রানজেকশন আইডি", dup: "আগেই সেভ করা আছে", allDup: "এগুলো সবই আগে সেভ করা আছে", dupSaved: "এই লেনদেন আগেই সেভ হয়েছে"
+});
+Object.assign(I18N.en, {
+  pasteSms: "Paste SMS", smsHint: "You can also paste a bKash or Nagad SMS", pasteFail: "Couldn't read the clipboard, paste into the box instead",
+  trxid: "TrxID", dup: "Already saved", allDup: "All of these are already saved", dupSaved: "This transaction is already saved"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

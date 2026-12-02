@@ -199,3 +199,8 @@ label.crow { font-size: 16px; font-weight: 400; color: var(--t1); }
 .legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 220px; display: grid; gap: 8px; }
 .legend li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; font-size: 14px; line-height: 20px; }
 .legend i { width: 12px; height: 12px; border-radius: 3px; }
+
+/* Stage 7: SMS paste */
+.btns { display: flex; gap: 8px; }
+.btns .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.entry.dup { opacity: .6; }

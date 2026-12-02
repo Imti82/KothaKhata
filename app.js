@@ -45,6 +45,7 @@
     home: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>',
     add: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
     ledger: '<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2V3zM9 8h6M9 12h6"/>',
+    paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/>',
     cash: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
     team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
@@ -166,8 +167,10 @@
         <span class="mic-cap" aria-live="polite">${A.busy ? t("thinking") : A.listening ? t("listening") : t("speak")}</span>
       </div>
       ${A.saved ? `<p class="ok">${t("saved")}: ${A.saved}</p>` : ""}
-      <textarea id="addText" rows="3" maxlength="600" placeholder="${esc(t("addExample"))}">${esc(A.text)}</textarea>
-      <button class="btn primary" data-act="parse" ${A.busy ? "disabled" : ""}>${A.busy ? t("thinking") : t("parse")}</button>
+      <textarea id="addText" rows="3" maxlength="2000" placeholder="${esc(t("addExample"))}">${esc(A.text)}</textarea>
+      <div class="btns"><button class="btn primary" data-act="parse" ${A.busy ? "disabled" : ""}>${A.busy ? t("thinking") : t("parse")}</button>
+        <button class="btn" data-act="pastesms" ${A.busy ? "disabled" : ""}>${ic("paste")}<span>${t("pasteSms")}</span></button></div>
+      <p class="muted">${t("smsHint")}</p>
       <p class="msg" role="alert">${esc(A.err)}</p></section>`;
   }
 
@@ -176,13 +179,14 @@
     const sel = (i, f, opts, pre) => `<select data-e="${i}" data-f="${f}" aria-label="${f}">${opts.map((o) =>
       `<option value="${o}" ${A.entries[i][f] === o ? "selected" : ""}>${t(pre + o)}</option>`).join("")}</select>`;
     return `<section class="card"><h2>${t("confirm")}</h2><p class="muted">${t("confirmHint")}</p>${A.heard ? `<p class="heard">“${esc(A.heard)}”</p>` : ""}</section>` +
-      A.entries.map((e, i) => `<section class="card entry">
+      A.entries.map((e, i) => `<section class="card entry ${e.dup ? "dup" : ""}">
         <div class="grid2">${sel(i, "type", TYPES, "ty_")}
           <input data-e="${i}" data-f="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(e.amount)}"></div>
         <div class="grid2">${sel(i, "category", CATS, "cat_")}${sel(i, "wallet", WALLETS, "wl_")}</div>
         <div class="grid2">${sel(i, "account", ACCTS, "ac_")}
           <input data-e="${i}" data-f="txn_date" type="date" value="${esc(e.txn_date)}"></div>
         <input data-e="${i}" data-f="note" maxlength="300" value="${esc(e.note)}" placeholder="${t("note")}">
+        ${e.ext_ref ? `<p class="muted num">${t("trxid")}: ${esc(e.ext_ref)}${e.dup ? " · " + t("dup") : ""}</p>` : ""}
         <button class="btn" data-act="drop" data-v="${i}">${t("remove")}</button></section>`).join("") +
       `<p class="msg" role="alert">${esc(A.err)}</p>
        <div class="row"><button class="btn" data-act="back">${t("back")}</button>
@@ -266,12 +270,29 @@
       if (!data.entries || !data.entries.length) throw new Error(t("parseFail"));
       A.src = payload.audio ? "voice" : "text";
       A.entries = data.entries;
+      // flag payment SMS that were already saved (same TrxID)
+      const refs = A.entries.map((e) => e.ext_ref).filter(Boolean);
+      if (refs.length) {
+        const { data: found } = await sb.from("transactions").select("ext_ref").eq("shop_id", S.shopId).in("ext_ref", refs);
+        const have = new Set((found || []).map((r) => r.ext_ref));
+        A.entries.forEach((e) => { e.dup = have.has(e.ext_ref); });
+      }
     } catch (err) {
       A.err = err.name === "AbortError" ? "Timed out after 45 seconds" : (err.message || String(err));
     } finally {
       A.busy = false;
       render();
     }
+  }
+
+  async function pasteSms() {
+    const A = S.add;
+    try {
+      const txt = (await navigator.clipboard.readText()).trim();
+      if (!txt) throw new Error("empty");
+      A.text = txt.slice(0, 2000);
+      return callParser({ text: A.text });
+    } catch (_) { A.err = t("pasteFail"); render(); }
   }
 
   async function parse() {
@@ -284,15 +305,17 @@
 
   async function saveEntries() {
     const A = S.add;
-    const rows = A.entries.filter((e) => Number(e.amount) > 0).map((e) => ({
+    const todo = A.entries.filter((e) => !e.dup);
+    if (!todo.length) { A.err = t("allDup"); return render(); }
+    const rows = todo.filter((e) => Number(e.amount) > 0).map((e) => ({
       shop_id: S.shopId, type: e.type, category: e.category, amount: Number(e.amount),
       note: String(e.note || "").trim() || null, account: e.account, wallet: e.wallet,
-      txn_date: e.txn_date || undefined, source: A.src
+      txn_date: e.txn_date || undefined, source: e.ext_ref ? "sms" : A.src, ext_ref: e.ext_ref || null
     }));
-    if (!rows.length || rows.length !== A.entries.length) { A.err = t("amountNeeded"); return render(); }
+    if (!rows.length || rows.length !== todo.length) { A.err = t("amountNeeded"); return render(); }
     A.busy = true; A.err = ""; render();
     const { error } = await sb.from("transactions").insert(rows);
-    if (error) { A.busy = false; A.err = error.message; return render(); }
+    if (error) { A.busy = false; A.err = error.code === "23505" ? t("dupSaved") : error.message; return render(); }
     S.add = freshAdd({ saved: rows.length });
     render();
     loadLedger();
@@ -699,6 +722,7 @@
     else if (act === "invite") createInvite();
     else if (act === "vlang") { S.add.text = ($("#addText") ? $("#addText").value : S.add.text); S.voice = v; localStorage.setItem("voiceLang", v); render(); }
     else if (act === "mic") mic();
+    else if (act === "pastesms") pasteSms();
     else if (act === "parse") parse();
     else if (act === "drop") { S.add.entries.splice(+v, 1); if (!S.add.entries.length) S.add.entries = null; render(); }
     else if (act === "back") { S.add.entries = null; S.add.err = ""; render(); }

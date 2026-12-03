@@ -133,5 +133,29 @@ Object.assign(I18N.en, {
   pasteSms: "Paste SMS", smsHint: "You can also paste a bKash or Nagad SMS", pasteFail: "Couldn't read the clipboard, paste into the box instead",
   trxid: "TrxID", dup: "Already saved", allDup: "All of these are already saved", dupSaved: "This transaction is already saved"
 });
+Object.assign(I18N.bn, {
+  dues: "বাকি", invoices: "ইনভয়েস", toReceive: "পাবো", toPay: "দেবো", overdue: "মেয়াদ পার", addDue: "নতুন বাকি",
+  theyOwe: "তারা আমাকে দেবে", iOwe: "আমি দেবো", person: "ব্যক্তির নাম", phone: "ফোন", amount: "টাকা", dueDate: "ফেরতের তারিখ",
+  saveDue: "বাকি সেভ করুন", people: "ব্যক্তি", owesYou: "পাবেন", youOwe: "দেবেন", noDues: "কোনো বাকি নেই",
+  recordPay: "পেমেন্ট লিখুন", wallet: "ওয়ালেট", alsoLedger: "খাতায়ও যোগ করুন", savePay: "পেমেন্ট সেভ", paid: "পরিশোধ",
+  payRange: "পরিমাণ বাকির বেশি হতে পারবে না, সর্বোচ্চ", payFrom: "পেমেন্ট পেয়েছি:", payTo: "পেমেন্ট দিয়েছি:",
+  personNeeded: "ব্যক্তির নাম দিন", newInvoice: "নতুন ইনভয়েস", client: "ক্লায়েন্ট", issueDate: "ইনভয়েসের তারিখ",
+  items: "আইটেম", itemDesc: "বিবরণ", qty: "পরিমাণ", unitPrice: "একক দাম", addItem: "আইটেম যোগ করুন",
+  saveInvoice: "ইনভয়েস তৈরি করুন", itemsNeeded: "কমপক্ষে একটি আইটেম দিন, সাথে পরিমাণ ও দাম", billTo: "প্রাপক", status: "অবস্থা",
+  st_draft: "খসড়া", st_sent: "পাঠানো", st_paid: "পরিশোধিত", st_cancelled: "বাতিল", printPdf: "প্রিন্ট / PDF",
+  noInvoices: "এখনও কোনো ইনভয়েস নেই"
+});
+Object.assign(I18N.en, {
+  dues: "Dues", invoices: "Invoices", toReceive: "To receive", toPay: "To pay", overdue: "Overdue", addDue: "Add due",
+  theyOwe: "They owe me", iOwe: "I owe them", person: "Person", phone: "Phone", amount: "Amount", dueDate: "Due date",
+  saveDue: "Save due", people: "People", owesYou: "Owes you", youOwe: "You owe", noDues: "No open dues",
+  recordPay: "Record payment", wallet: "Wallet", alsoLedger: "Also add to the ledger", savePay: "Save payment", paid: "Paid",
+  payRange: "Amount can't exceed the balance, at most", payFrom: "Payment from", payTo: "Payment to",
+  personNeeded: "Enter the person's name", newInvoice: "New invoice", client: "Client", issueDate: "Issue date",
+  items: "Items", itemDesc: "Description", qty: "Qty", unitPrice: "Unit price", addItem: "Add item",
+  saveInvoice: "Create invoice", itemsNeeded: "Add at least one item with a quantity and price", billTo: "Bill to", status: "Status",
+  st_draft: "Draft", st_sent: "Sent", st_paid: "Paid", st_cancelled: "Cancelled", printPdf: "Print or save as PDF",
+  noInvoices: "No invoices yet"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, D: { seg: "dues", contacts: [], dues: [], invoices: [], open: {}, form: null, pay: null, inv: null, view: null, items: [], busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -662,17 +662,14 @@
     await loadCash();
   }
 
-  /* ---------- dues, payments and invoices (Stage 9) ---------- */
+  /* ---------- dues and payments (Stage 9) ---------- */
   const remaining = (d) => r2(Number(d.amount) - Number(d.paid_amount));
   const cname = (id) => (S.D.contacts.find((c) => c.id === id) || {}).name || "—";
   const isOverdue = (d) => d.status === "open" && d.due_date && d.due_date < todayStr();
-  const invTotal = () => r2(S.D.inv.items.reduce((a, it) => a + (Number(it.qty) || 0) * (Number(it.price) || 0), 0));
   const peopleList = () => `<datalist id="peopleList">${S.D.contacts.map((c) => `<option value="${esc(c.name)}">`).join("")}</datalist>`;
 
   function duesView(shop) {
-    const D = S.D, canEdit = shop.role !== "viewer", isOwner = shop.role === "owner";
-    const seg = `<span class="seg" role="group"><button data-act="dseg" data-v="dues" aria-pressed="${D.seg === "dues"}">${t("dues")}</button><button data-act="dseg" data-v="invoices" aria-pressed="${D.seg === "invoices"}">${t("invoices")}</button></span>`;
-    return `<div class="toolbar span2">${seg}</div>` + (D.seg === "dues" ? duesList(canEdit, isOwner) : invoicesView(shop, canEdit));
+    return duesList(shop.role !== "viewer", shop.role === "owner");
   }
 
   function duesList(canEdit, isOwner) {
@@ -723,68 +720,17 @@
         <div class="btns"><button class="btn primary sm" data-act="paysave" ${D.busy ? "disabled" : ""}>${t("savePay")}</button><button class="btn sm" data-act="paycancel">${t("back")}</button></div></div>` : ""}</div>`;
   }
 
-  function invoicesView(shop, canEdit) {
-    const D = S.D;
-    if (D.view) return invoiceDetail(shop);
-    const list = `<section class="card"><h2>${t("invoices")}</h2>
-      ${canEdit && !D.inv ? `<button class="btn primary" data-act="invnew">${t("newInvoice")}</button>` : ""}
-      ${D.invoices.length ? D.invoices.map((i) => `<button class="prow" data-act="invview" data-v="${i.id}"><span><b class="num">${esc(i.invoice_no)}</b><br><span class="muted">${esc(cname(i.contact_id))} · ${fmtDate(i.issue_date)}</span></span>
-        <span class="num right">${money(i.total)}<br><span class="muted">${t("st_" + i.status)}</span></span></button>`).join("") : `<p class="muted">${D.busy ? t("loading") : t("noInvoices")}</p>`}</section>`;
-    return (D.inv ? invoiceForm() : "") + list;
-  }
-
-  function invoiceForm() {
-    const D = S.D, f = D.inv;
-    return `<section class="card"><h2>${t("newInvoice")}</h2>
-      <label>${t("client")}<input list="peopleList" data-iform="person" value="${esc(f.person)}" maxlength="100" autocomplete="off"></label>${peopleList()}
-      <div class="grid2"><label>${t("issueDate")}<input type="date" data-iform="issue" value="${esc(f.issue)}"></label>
-        <label>${t("dueDate")}<input type="date" data-iform="due" value="${esc(f.due)}"></label></div>
-      <h3 class="sub">${t("items")}</h3>
-      ${f.items.map((it, i) => `<div class="item"><input data-iitem="${i}" data-k="desc" placeholder="${esc(t("itemDesc"))}" value="${esc(it.desc)}" maxlength="200">
-        <div class="grid3"><input type="number" inputmode="decimal" min="0" step="any" data-iitem="${i}" data-k="qty" aria-label="${t("qty")}" placeholder="${esc(t("qty"))}" value="${esc(it.qty)}">
-          <input type="number" inputmode="decimal" min="0" step="0.01" data-iitem="${i}" data-k="price" aria-label="${t("unitPrice")}" placeholder="${esc(t("unitPrice"))}" value="${esc(it.price)}">
-          <button class="icon-btn" data-act="irem" data-v="${i}" aria-label="${t("remove")}">${ic("trash", 16)}</button></div></div>`).join("")}
-      <button class="btn" data-act="iadd">${t("addItem")}</button>
-      <label>${t("note")}<input data-iform="notes" maxlength="500" value="${esc(f.notes)}"></label>
-      <p class="itotal num">${t("total")}: <b id="invTotal">${money(invTotal())}</b></p>
-      <div class="btns"><button class="btn primary" data-act="invsave" ${D.busy ? "disabled" : ""}>${t("saveInvoice")}</button><button class="btn" data-act="invcancel">${t("back")}</button></div>
-      <p class="msg" role="alert">${esc(D.err)}</p></section>`;
-  }
-
-  function invoiceDetail() {
-    const D = S.D, inv = D.invoices.find((i) => i.id === D.view);
-    if (!inv) { D.view = null; return ""; }
-    const c = D.contacts.find((x) => x.id === inv.contact_id) || {};
-    return `<section class="card invoice">
-      <div class="row"><h2>${esc(curShop().name)}</h2><span class="num">${esc(inv.invoice_no)}</span></div>
-      <div class="grid2"><div><span class="muted">${t("billTo")}</span><br><b>${esc(c.name || "—")}</b>${c.phone ? `<br><span class="num">${esc(c.phone)}</span>` : ""}</div>
-        <div class="right"><span class="muted">${t("issueDate")}</span> <span class="num">${fmtDate(inv.issue_date)}</span>${inv.due_date ? `<br><span class="muted">${t("dueDate")}</span> <span class="num">${fmtDate(inv.due_date)}</span>` : ""}<br><span class="muted">${t("status")}</span> ${t("st_" + inv.status)}</div></div>
-      <div class="itbl head"><span>${t("itemDesc")}</span><span class="a">${t("qty")}</span><span class="a">${t("unitPrice")}</span><span class="a">${t("amount")}</span></div>
-      ${D.items.map((it) => `<div class="itbl"><span>${esc(it.description)}</span><span class="a num">${numFmt(it.quantity)}</span><span class="a num">${numFmt(it.unit_price)}</span><span class="a num">${numFmt(it.line_total)}</span></div>`).join("")}
-      <p class="itotal num">${t("total")}: <b>${money(inv.total)}</b></p>
-      ${inv.notes ? `<p class="muted">${esc(inv.notes)}</p>` : ""}
-      <div class="btns no-print"><button class="btn primary" data-act="invprint">${ic("print")}<span>${t("printPdf")}</span></button><button class="btn" data-act="invback">${t("back")}</button></div></section>`;
-  }
-
   async function loadDues() {
     const D = S.D;
     if (!S.shopId) return;
     D.busy = true; D.err = ""; render();
-    const [c, d, i] = await Promise.all([
+    const [c, d] = await Promise.all([
       sb.from("contacts").select("id, name, phone").eq("shop_id", S.shopId).order("name").limit(1000),
-      sb.from("dues").select("id, contact_id, invoice_id, direction, amount, paid_amount, due_date, note, status").eq("shop_id", S.shopId).order("created_at", { ascending: false }).limit(2000),
-      sb.from("invoices").select("id, contact_id, invoice_no, issue_date, due_date, status, total, notes").eq("shop_id", S.shopId).order("created_at", { ascending: false }).limit(300)
+      sb.from("dues").select("id, contact_id, invoice_id, direction, amount, paid_amount, due_date, note, status").eq("shop_id", S.shopId).order("created_at", { ascending: false }).limit(2000)
     ]);
-    D.contacts = c.data || []; D.dues = d.data || []; D.invoices = i.data || [];
-    D.err = (c.error || d.error || i.error || {}).message || "";
+    D.contacts = c.data || []; D.dues = d.data || [];
+    D.err = (c.error || d.error || {}).message || "";
     D.busy = false; render();
-  }
-
-  async function openInvoice(id) {
-    const D = S.D;
-    D.view = id; D.items = []; render();
-    const { data } = await sb.from("invoice_items").select("description, quantity, unit_price, line_total").eq("invoice_id", id);
-    D.items = data || []; render();
   }
 
   async function ensureContact(name, phone) {
@@ -825,34 +771,8 @@
         const { error: e2 } = await sb.from("transactions").insert({ shop_id: S.shopId, type: rec ? "income" : "expense", category: rec ? "sales" : "other", amount: amt, wallet: p.wallet, contact_id: d.contact_id, note: `${rec ? t("payFrom") : t("payTo")} ${cname(d.contact_id)}`, source: "manual" });
         if (e2) throw e2;
       }
-      if (d.invoice_id && paid >= Number(d.amount)) await sb.from("invoices").update({ status: "paid" }).eq("id", d.invoice_id);
       D.pay = null;
       await loadDues(); loadLedger();
-    } catch (e) { D.err = e.message || String(e); }
-    D.busy = false; render();
-  }
-
-  async function saveInvoice() {
-    const D = S.D, f = D.inv;
-    const items = f.items.filter((it) => String(it.desc).trim() && Number(it.qty) > 0 && it.price !== "" && Number(it.price) >= 0);
-    if (!items.length) { D.err = t("itemsNeeded"); return render(); }
-    D.busy = true; D.err = ""; render();
-    try {
-      const cid = await ensureContact(f.person, "");
-      const nums = D.invoices.map((i) => Number(String(i.invoice_no).replace(/\D/g, "")) || 0);
-      const no = "INV-" + String(Math.max(0, ...nums) + 1).padStart(4, "0");
-      const { data: inv, error } = await sb.from("invoices").insert({ shop_id: S.shopId, contact_id: cid, invoice_no: no, issue_date: f.issue || undefined, due_date: f.due || null, notes: String(f.notes || "").trim() || null, status: "sent" }).select("id").single();
-      if (error) throw error;
-      const { error: e2 } = await sb.from("invoice_items").insert(items.map((it) => ({ shop_id: S.shopId, invoice_id: inv.id, description: String(it.desc).trim(), quantity: Number(it.qty), unit_price: Number(it.price) })));
-      if (e2) throw e2;
-      const total = r2(items.reduce((a, it) => a + Number(it.qty) * Number(it.price), 0));
-      if (total > 0) {
-        const { error: e3 } = await sb.from("dues").insert({ shop_id: S.shopId, contact_id: cid, invoice_id: inv.id, direction: "receivable", amount: total, due_date: f.due || null, note: no });
-        if (e3) throw e3;
-      }
-      D.inv = null;
-      await loadDues();
-      await openInvoice(inv.id);
     } catch (e) { D.err = e.message || String(e); }
     D.busy = false; render();
   }
@@ -917,7 +837,6 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
-    else if (act === "dseg") { S.D.seg = v; S.D.view = null; S.D.err = ""; render(); }
     else if (act === "dform") { S.D.form = { direction: "receivable", person: "", phone: "", amount: "", due_date: "", note: "" }; S.D.err = ""; render(); }
     else if (act === "fdir") { S.D.form.direction = v; render(); }
     else if (act === "dcancel") { S.D.form = null; S.D.err = ""; render(); }
@@ -927,14 +846,6 @@
     else if (act === "paycancel") { S.D.pay = null; S.D.err = ""; render(); }
     else if (act === "paysave") savePay();
     else if (act === "ddel") deleteDue(v);
-    else if (act === "invnew") { S.D.inv = { person: "", issue: todayStr(), due: "", notes: "", items: [{ desc: "", qty: "1", price: "" }] }; S.D.err = ""; render(); }
-    else if (act === "iadd") { S.D.inv.items.push({ desc: "", qty: "1", price: "" }); render(); }
-    else if (act === "irem") { S.D.inv.items.splice(+v, 1); if (!S.D.inv.items.length) S.D.inv.items.push({ desc: "", qty: "1", price: "" }); render(); }
-    else if (act === "invcancel") { S.D.inv = null; S.D.err = ""; render(); }
-    else if (act === "invsave") saveInvoice();
-    else if (act === "invview") openInvoice(v);
-    else if (act === "invback") { S.D.view = null; render(); }
-    else if (act === "invprint") window.print();
     else if (act === "copycode") { try { await navigator.clipboard.writeText(v); a.textContent = t("copied"); } catch (_) {} }
     else if (act === "del") delRow(v);
     else if (act === "logout") {
@@ -975,8 +886,6 @@
     const el = e.target;
     if (el.dataset.dform) { S.D.form[el.dataset.dform] = el.value; return; }
     if (el.dataset.pay) { S.D.pay[el.dataset.pay] = el.type === "checkbox" ? el.checked : el.value; return; }
-    if (el.dataset.iform) { S.D.inv[el.dataset.iform] = el.value; return; }
-    if (el.dataset.iitem !== undefined) { S.D.inv.items[+el.dataset.iitem][el.dataset.k] = el.value; const tt = $("#invTotal"); if (tt) tt.textContent = money(invTotal()); return; }
     if (el.dataset.cash) { cashInput(el); return; }
     if (el.dataset.led) { S.led[el.dataset.led] = el.value; if (el.dataset.led === "month") loadLedger(); else render(); }
     else if (el.id === "addText") S.add.text = el.value;

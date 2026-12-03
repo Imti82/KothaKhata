@@ -221,17 +221,4 @@ label.crow { font-size: 16px; font-weight: 400; color: var(--t1); }
 .payform { display: grid; gap: 8px; }
 label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--t1); }
 .check input { width: auto; min-height: 0; }
-.item { display: grid; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-.grid3 { display: grid; grid-template-columns: 1fr 1fr 40px; gap: 8px; align-items: center; }
-.itbl { display: grid; grid-template-columns: minmax(0, 1fr) 48px 72px 80px; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 20px; }
-.itbl.head { font-size: 12px; color: var(--t3); }
-.itbl .a { text-align: right; }
-.itotal { text-align: right; font-size: 20px; line-height: 28px; }
 @media (min-width: 1024px) { .wrap.dues { max-width: 720px; } }
-@media print {
-  :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --raised: #f2f2f2; --line: #ddd; --t1: #000; --t2: #222; --t3: #555; --accent-ink: #a31f18; --pos: #1f6b4f; color-scheme: light; }
-  .bar, .nav, .no-print, .toolbar { display: none !important; }
-  body { padding: 0; background: #fff; }
-  .wrap, .wrap.app { max-width: none; margin: 0 !important; padding: 0; }
-  .card { border: 0; padding: 0; }
-}

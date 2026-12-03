@@ -222,3 +222,8 @@ label.crow { font-size: 16px; font-weight: 400; color: var(--t1); }
 label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--t1); }
 .check input { width: auto; min-height: 0; }
 @media (min-width: 1024px) { .wrap.dues { max-width: 720px; } }
+
+/* Batch 1: search, edit, reminder */
+a.btn { text-decoration: none; }
+.toolbar input[type="search"] { flex: 1 1 200px; width: auto; }
+.toolbar label.check { white-space: nowrap; }

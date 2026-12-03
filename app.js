@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", rows: [], busy: false, err: "" }, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -50,6 +50,8 @@
     up: '<path d="M6 15l6-6 6 6"/>',
     down: '<path d="M6 9l6 6 6-6"/>',
     print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+    edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/>',
+    chat: '<path d="M21 12a8 8 0 01-11.6 7.1L3 21l1.9-6.2A8 8 0 1121 12z"/>',
     cash: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
     team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
@@ -364,14 +366,16 @@
     const L = S.led;
     const seg = (v) => `<button data-act="acct" data-v="${v}" aria-pressed="${L.acct === v}">${v === "all" ? t("all") : t("ac_" + v)}</button>`;
     const opt = (v, label, cur) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
-    return `<div class="toolbar span2">
-      <div class="stepper">
+    const stepper = full && L.all ? `<b class="month">${t("allMonths")}</b>` : `<div class="stepper">
         <button class="icon-btn" data-act="mshift" data-v="-1" aria-label="${t("prev")}">${ic("prev")}</button>
         <b class="month">${monthLabel()}</b>
-        <button class="icon-btn" data-act="mshift" data-v="1" aria-label="${t("next")}">${ic("next")}</button>
-      </div>
+        <button class="icon-btn" data-act="mshift" data-v="1" aria-label="${t("next")}">${ic("next")}</button></div>`;
+    return `<div class="toolbar span2">
+      ${stepper}
       <span class="seg" role="group" aria-label="${t("account")}">${seg("business")}${seg("personal")}${seg("all")}</span>
-      ${full ? `<select data-led="type" aria-label="${t("typeLbl")}" style="width:auto">${opt("all", t("typeLbl") + ": " + t("all"), L.type)}${opt("income", t("ty_income"), L.type)}${opt("expense", t("ty_expense"), L.type)}</select>
+      ${full ? `<input type="search" data-led="q" value="${esc(L.q || "")}" placeholder="${esc(t("searchPh"))}" aria-label="${t("search")}">
+        <label class="check"><input type="checkbox" data-led="all" ${L.all ? "checked" : ""}>${t("allMonths")}</label>
+        <select data-led="type" aria-label="${t("typeLbl")}" style="width:auto">${opt("all", t("typeLbl") + ": " + t("all"), L.type)}${opt("income", t("ty_income"), L.type)}${opt("expense", t("ty_expense"), L.type)}</select>
         <select data-led="cat" aria-label="${t("catLbl")}" style="width:auto">${opt("all", t("catLbl") + ": " + t("all"), L.cat)}${CATS.map((c) => opt(c, t("cat_" + c), L.cat)).join("")}</select>` : ""}
     </div>`;
   }
@@ -417,28 +421,57 @@
       <p class="muted">${t("transferNote")}</p></section>`;
   }
 
-  function ledgerView(shop) {
-    const L = S.led, isOwner = shop.role === "owner";
+  const fmtDateY = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Intl.DateTimeFormat(loc(), { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d))); };
+
+  function ledgerRows(shop) {
+    const L = S.led, isOwner = shop.role === "owner", canWrite = shop.role !== "viewer";
     const nm = Object.fromEntries(S.team.map((m) => [m.user_id, m.name]));
+    const q = (L.q || "").trim().toLowerCase();
     const rows = L.rows.filter((r) => (L.acct === "all" || r.account === L.acct) &&
-      (L.type === "all" || r.type === L.type) && (L.cat === "all" || r.category === L.cat));
+      (L.type === "all" || r.type === L.type) && (L.cat === "all" || r.category === L.cat) &&
+      (!q || [r.note, r.category, t("cat_" + r.category), t("wl_" + r.wallet), nm[r.created_by], String(r.amount)].some((x) => String(x || "").toLowerCase().includes(q))));
     let tin = 0, tout = 0;
     for (const r of rows) {
       if (r.category === "transfer") continue;
       if (r.type === "income") tin += Number(r.amount); else tout += Number(r.amount);
     }
     const body = rows.map((r) => `<div class="tx">
-      <span class="d num">${fmtDate(r.txn_date)}</span>
+      <span class="d num">${L.all ? fmtDateY(r.txn_date) : fmtDate(r.txn_date)}</span>
       <div class="n"><span>${esc(r.note || t("cat_" + r.category))}</span>
-        <span class="muted">${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}${nm[r.created_by] ? " · " + esc(nm[r.created_by]) : ""}${isOwner ? `<button class="icon-btn sm" data-act="del" data-v="${r.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</span></div>
+        <span class="muted">${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}${nm[r.created_by] ? " · " + esc(nm[r.created_by]) : ""}${canWrite ? `<button class="icon-btn sm" data-act="edit" data-v="${r.id}" aria-label="${t("editEntry")}" title="${t("editEntry")}">${ic("edit", 16)}</button>` : ""}${isOwner ? `<button class="icon-btn sm del" data-act="del" data-v="${r.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</span></div>
       <span class="a num">${r.type === "income" ? numFmt(r.amount) : ""}</span>
       <span class="a num">${r.type === "expense" ? numFmt(r.amount) : ""}</span></div>`).join("");
-    return controls(true) + `<section class="card paper span2">
-      <div class="tx head"><span>${t("colDate")}</span><span>${t("colNote")}</span><span class="a">${t("colIn")}</span><span class="a">${t("colOut")}</span></div>
+    return `<div class="tx head"><span>${t("colDate")}</span><span>${t("colNote")}</span><span class="a">${t("colIn")}</span><span class="a">${t("colOut")}</span></div>
       ${L.busy ? `<p class="muted pad">${t("loading")}</p>` : ""}
-      ${rows.length ? body : `<p class="muted pad">${L.busy ? "" : t("noData")}</p>`}
+      ${rows.length ? body : `<p class="muted pad">${L.busy ? "" : t(q ? "noMatch" : "noData")}</p>`}
       <div class="tx foot"><span></span><span>${t("total")} · ${rows.length} ${t("entries")}</span><span class="a num">${numFmt(tin)}</span><span class="a num">${numFmt(tout)}</span></div>
-      <p class="msg" role="alert">${esc(L.err)}</p></section>`;
+      <p class="msg" role="alert">${esc(L.err)}</p>`;
+  }
+
+  function editCard() {
+    const E = S.E;
+    const sel = (f, opts, pre) => `<select data-edit="${f}" aria-label="${f}">${opts.map((o) => `<option value="${o}" ${E[f] === o ? "selected" : ""}>${t(pre + o)}</option>`).join("")}</select>`;
+    return `<section class="card entry span2"><h2>${t("editEntry")}</h2>
+      <div class="grid2">${sel("type", TYPES, "ty_")}<input data-edit="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(E.amount)}" aria-label="${t("amount")}"></div>
+      <div class="grid2">${sel("category", CATS, "cat_")}${sel("wallet", WALLETS, "wl_")}</div>
+      <div class="grid2">${sel("account", ACCTS, "ac_")}<input data-edit="txn_date" type="date" value="${esc(E.txn_date)}"></div>
+      <input data-edit="note" maxlength="300" value="${esc(E.note)}" placeholder="${t("note")}">
+      <div class="btns"><button class="btn primary" data-act="editsave" ${E.busy ? "disabled" : ""}>${t("saveEdit")}</button><button class="btn" data-act="editcancel">${t("back")}</button></div>
+      <p class="msg" role="alert">${esc(E.err)}</p></section>`;
+  }
+
+  function ledgerView(shop) {
+    return controls(true) + (S.E ? editCard() : "") + `<section class="card paper span2" id="paper">${ledgerRows(shop)}</section>`;
+  }
+
+  async function saveEdit() {
+    const E = S.E, amt = Number(E.amount);
+    if (!(amt > 0)) { E.err = t("amountNeeded"); return render(); }
+    E.busy = true; E.err = ""; render();
+    const { error } = await sb.from("transactions").update({ type: E.type, amount: amt, category: E.category, wallet: E.wallet, account: E.account, txn_date: E.txn_date, note: String(E.note || "").trim() || null }).eq("id", E.id);
+    if (error) { E.busy = false; E.err = error.message; return render(); }
+    S.E = null;
+    await loadLedger();
   }
 
   async function loadLedger() {
@@ -449,7 +482,7 @@
     L.busy = true; L.err = ""; render();
     const { data, error } = await sb.from("transactions")
       .select("id, type, category, amount, note, wallet, account, txn_date, created_by")
-      .eq("shop_id", S.shopId).gte("txn_date", from).lte("txn_date", to)
+      .eq("shop_id", S.shopId).gte("txn_date", L.all ? "1900-01-01" : from).lte("txn_date", L.all ? "2999-12-31" : to)
       .order("txn_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
     L.busy = false;
     if (error) L.err = error.message; else L.rows = data;
@@ -701,9 +734,52 @@
       return `<div class="person"><button class="prow" data-act="person" data-v="${p.id}" aria-expanded="${!!isOpen}">
           <span><b>${esc(c.name || "—")}</b>${c.phone ? `<br><span class="muted num">${esc(c.phone)}</span>` : ""}</span>
           <span class="num right">${p.recv > 0 ? `<span class="pos">${t("owesYou")} ${money(p.recv)}</span>` : ""}${p.recv > 0 && p.pay > 0 ? "<br>" : ""}${p.pay > 0 ? `<span>${t("youOwe")} ${money(p.pay)}</span>` : ""}</span>${ic(isOpen ? "up" : "down")}</button>
-        ${isOpen ? p.ds.map((d) => dueRow(d, canEdit, isOwner)).join("") : ""}</div>`;
+        ${isOpen ? settleRow(p, canEdit) + p.ds.map((d) => dueRow(d, canEdit, isOwner)).join("") : ""}</div>`;
     }).join("") : `<p class="muted">${D.busy ? t("loading") : t("noDues")}</p>`}</section>`;
     return summary + form + list;
+  }
+
+  const sumRem = (arr) => r2(arr.reduce((a, d) => a + remaining(d), 0));
+
+  function settleRow(p, canEdit) {
+    const x = Math.min(p.recv, p.pay);
+    return canEdit && x > 0 ? `<div class="due"><div class="drow"><span class="muted">${t("settleHint")}</span></div><button class="btn sm" data-act="settle" data-v="${p.id}">${t("settle")} ${money(x)}</button></div>` : "";
+  }
+
+  // WhatsApp link with a ready message; Bangladeshi numbers get the 880 country code
+  function waLink(d) {
+    const c = S.D.contacts.find((x) => x.id === d.contact_id) || {};
+    let n = String(c.phone || "").replace(/\D/g, "");
+    if (/^01\d{9}$/.test(n)) n = "88" + n; else if (/^1\d{9}$/.test(n)) n = "880" + n;
+    const due = d.due_date ? ` (${fmtDate(d.due_date)})` : "";
+    const shopName = curShop().name, amt = money(remaining(d));
+    const msg = lang === "bn"
+      ? `আসসালামু আলাইকুম ${c.name || ""}, ${shopName}-এর হিসাব অনুযায়ী আপনার ${amt} বাকি আছে${due}। সুবিধামতো পরিশোধ করলে ভালো হয়, ধন্যবাদ`
+      : `Hello ${c.name || ""}, a reminder from ${shopName}: ${amt} is still due${due}. Please pay when you can, thank you`;
+    return `https://wa.me/${n}?text=${encodeURIComponent(msg)}`;
+  }
+
+  async function settle(id) {
+    const D = S.D, ds = D.dues.filter((d) => d.contact_id === id && d.status === "open");
+    const byDate = (a, b) => String(a.due_date || "9999").localeCompare(String(b.due_date || "9999"));
+    const rec = ds.filter((d) => d.direction === "receivable").sort(byDate), pay = ds.filter((d) => d.direction === "payable").sort(byDate);
+    const x = Math.min(sumRem(rec), sumRem(pay));
+    if (!(x > 0) || !confirm(`${t("settleAsk")} ${money(x)}`)) return;
+    D.busy = true; D.err = ""; render();
+    try {
+      for (const list of [rec, pay]) {
+        let left = x;
+        for (const d of list) {
+          if (left <= 0) break;
+          const use = Math.min(left, remaining(d)), paid = r2(Number(d.paid_amount) + use);
+          const { error } = await sb.from("dues").update({ paid_amount: paid, status: paid >= Number(d.amount) ? "paid" : "open" }).eq("id", d.id);
+          if (error) throw error;
+          left = r2(left - use);
+        }
+      }
+      await loadDues();
+    } catch (e) { D.err = e.message || String(e); }
+    D.busy = false; render();
   }
 
   function dueRow(d, canEdit, isOwner) {
@@ -712,7 +788,7 @@
       <div class="drow"><span>${d.direction === "receivable" ? t("theyOwe") : t("iOwe")}${d.note ? " · " + esc(d.note) : ""}<br>
         <span class="muted num">${d.due_date ? t("dueDate") + ": " + fmtDate(d.due_date) : ""}${late ? " · " + t("overdue") : ""}${Number(d.paid_amount) > 0 ? " · " + t("paid") + " " + money(d.paid_amount) : ""}</span></span>
         <b class="num">${money(remaining(d))}</b></div>
-      ${canEdit && !pay ? `<div class="btns"><button class="btn sm" data-act="payopen" data-v="${d.id}">${t("recordPay")}</button>${isOwner ? `<button class="icon-btn sm" data-act="ddel" data-v="${d.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</div>` : ""}
+      ${canEdit && !pay ? `<div class="btns"><button class="btn sm" data-act="payopen" data-v="${d.id}">${t("recordPay")}</button>${late && d.direction === "receivable" ? `<a class="btn sm" href="${waLink(d)}" target="_blank" rel="noopener">${ic("chat", 16)}<span>${t("remind")}</span></a>` : ""}${isOwner ? `<button class="icon-btn sm" data-act="ddel" data-v="${d.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</div>` : ""}
       ${pay ? `<div class="payform"><div class="grid2">
           <label>${t("amount")}<input type="number" inputmode="decimal" min="0.01" step="0.01" data-pay="amount" value="${esc(pay.amount)}"></label>
           <label>${t("wallet")}<select data-pay="wallet">${WALLETS.map((w) => `<option value="${w}" ${pay.wallet === w ? "selected" : ""}>${t("wl_" + w)}</option>`).join("")}</select></label></div>
@@ -828,7 +904,7 @@
     else if (act === "theme") {
       setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
       render();
-    } else if (act === "tab") { S.tab = v; render(); if (v === "home" || v === "ledger") loadLedger(); else if (v === "team") { loadTeam().then(render); loadTeamData(); } else if (v === "cash") loadCash(); else if (v === "dues") loadDues(); }
+    } else if (act === "tab") { S.tab = v; if (v === "home") S.led.all = false; render(); if (v === "home" || v === "ledger") loadLedger(); else if (v === "team") { loadTeam().then(render); loadTeamData(); } else if (v === "cash") loadCash(); else if (v === "dues") loadDues(); }
     else if (act === "acct") { S.led.acct = v; render(); }
     else if (act === "mshift") shiftMonth(+v);
     else if (act === "rmmember") removeMember(v);
@@ -837,6 +913,10 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "edit") { const r = S.led.rows.find((x) => x.id === v); S.E = { id: r.id, type: r.type, amount: String(r.amount), category: r.category, wallet: r.wallet, account: r.account, txn_date: r.txn_date, note: r.note || "", busy: false, err: "" }; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    else if (act === "editcancel") { S.E = null; render(); }
+    else if (act === "editsave") saveEdit();
+    else if (act === "settle") settle(v);
     else if (act === "dform") { S.D.form = { direction: "receivable", person: "", phone: "", amount: "", due_date: "", note: "" }; S.D.err = ""; render(); }
     else if (act === "fdir") { S.D.form.direction = v; render(); }
     else if (act === "dcancel") { S.D.form = null; S.D.err = ""; render(); }
@@ -887,7 +967,10 @@
     if (el.dataset.dform) { S.D.form[el.dataset.dform] = el.value; return; }
     if (el.dataset.pay) { S.D.pay[el.dataset.pay] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.cash) { cashInput(el); return; }
-    if (el.dataset.led) { S.led[el.dataset.led] = el.value; if (el.dataset.led === "month") loadLedger(); else render(); }
+    if (el.dataset.edit) { S.E[el.dataset.edit] = el.value; return; }
+    if (el.dataset.led === "q") { S.led.q = el.value; const pp = $("#paper"); if (pp) pp.innerHTML = ledgerRows(curShop()); return; }
+    if (el.dataset.led === "all") { S.led.all = el.checked; loadLedger(); return; }
+    if (el.dataset.led) { S.led[el.dataset.led] = el.value; render(); }
     else if (el.id === "addText") S.add.text = el.value;
     else if (el.dataset.e !== undefined) S.add.entries[+el.dataset.e][el.dataset.f] = el.value;
   });

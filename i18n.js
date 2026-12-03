@@ -157,5 +157,15 @@ Object.assign(I18N.en, {
   st_draft: "Draft", st_sent: "Sent", st_paid: "Paid", st_cancelled: "Cancelled", printPdf: "Print or save as PDF",
   noInvoices: "No invoices yet"
 });
+Object.assign(I18N.bn, {
+  editEntry: "এন্ট্রি সম্পাদনা", saveEdit: "পরিবর্তন সেভ করুন", search: "খুঁজুন", searchPh: "নোট, ক্যাটাগরি, নাম বা টাকা",
+  allMonths: "সব মাস", noMatch: "কিছু পাওয়া যায়নি", remind: "রিমাইন্ডার", settle: "মিটমাট",
+  settleHint: "পাওনা ও দেনা একে অপরের সাথে কাটাকাটি করুন", settleAsk: "কাটাকাটি করে মিটমাট করবেন?"
+});
+Object.assign(I18N.en, {
+  editEntry: "Edit entry", saveEdit: "Save changes", search: "Search", searchPh: "Note, category, name or amount",
+  allMonths: "All months", noMatch: "No matches", remind: "Remind", settle: "Settle",
+  settleHint: "Offset what they owe you against what you owe them", settleAsk: "Settle by offsetting"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

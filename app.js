@@ -697,13 +697,13 @@
         <p class="msg" role="alert">${esc(D.err)}</p></section>` : "";
     const by = {};
     open.forEach((d) => { (by[d.contact_id] = by[d.contact_id] || []).push(d); });
-    const people = Object.entries(by).map(([id, ds]) => ({ id, ds, net: r2(ds.reduce((a, d) => a + (d.direction === "receivable" ? 1 : -1) * remaining(d), 0)) }))
-      .sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
+    const people = Object.entries(by).map(([id, ds]) => ({ id, ds, recv: sum(ds.filter((d) => d.direction === "receivable")), pay: sum(ds.filter((d) => d.direction === "payable")) }))
+      .sort((a, b) => b.recv + b.pay - (a.recv + a.pay));
     const list = `<section class="card"><h2>${t("people")}</h2>${people.length ? people.map((p) => {
       const c = D.contacts.find((x) => x.id === p.id) || {}, isOpen = D.open[p.id];
       return `<div class="person"><button class="prow" data-act="person" data-v="${p.id}" aria-expanded="${!!isOpen}">
           <span><b>${esc(c.name || "—")}</b>${c.phone ? `<br><span class="muted num">${esc(c.phone)}</span>` : ""}</span>
-          <span class="num ${p.net >= 0 ? "pos" : ""}">${p.net >= 0 ? t("owesYou") : t("youOwe")} ${money(Math.abs(p.net))}</span>${ic(isOpen ? "up" : "down")}</button>
+          <span class="num right">${p.recv > 0 ? `<span class="pos">${t("owesYou")} ${money(p.recv)}</span>` : ""}${p.recv > 0 && p.pay > 0 ? "<br>" : ""}${p.pay > 0 ? `<span>${t("youOwe")} ${money(p.pay)}</span>` : ""}</span>${ic(isOpen ? "up" : "down")}</button>
         ${isOpen ? p.ds.map((d) => dueRow(d, canEdit, isOwner)).join("") : ""}</div>`;
     }).join("") : `<p class="muted">${D.busy ? t("loading") : t("noDues")}</p>`}</section>`;
     return summary + form + list;

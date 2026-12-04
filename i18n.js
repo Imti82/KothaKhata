@@ -14,7 +14,7 @@ const I18N = {
     home: "হোম", add: "যোগ", ledger: "খাতা", team: "টিম",
     soon: "শীঘ্রই আসছে", stage: "ধাপ",
     members: "সদস্য", invite: "আমন্ত্রণ", createInvite: "আমন্ত্রণ কোড তৈরি করুন",
-    inviteHint: "কোডটি একবার ব্যবহার করা যাবে এবং ৭ দিন চলবে",
+    inviteHint: "কোডটি একজনের জন্য একবারই চলবে, আপনার বেছে নেওয়া সময়ের পর শেষ হবে",
     role_owner: "মালিক", role_staff: "স্টাফ", role_viewer: "দর্শক",
     yourRole: "আপনার ভূমিকা", inviteRole: "কোডধারীর ভূমিকা", copy: "কপি", copied: "কপি হয়েছে",
     loading: "লোড হচ্ছে…", theme: "থিম", shop: "দোকান"
@@ -33,7 +33,7 @@ const I18N = {
     home: "Home", add: "Add", ledger: "Ledger", team: "Team",
     soon: "Coming soon", stage: "Stage",
     members: "Members", invite: "Invite", createInvite: "Create invite code",
-    inviteHint: "The code works once and expires in 7 days",
+    inviteHint: "The code works once, for one person, and expires after the time you choose",
     role_owner: "Owner", role_staff: "Staff", role_viewer: "Viewer",
     yourRole: "Your role", inviteRole: "Role for the new member", copy: "Copy", copied: "Copied",
     loading: "Loading…", theme: "Theme", shop: "Shop"
@@ -166,6 +166,18 @@ Object.assign(I18N.en, {
   editEntry: "Edit entry", saveEdit: "Save changes", search: "Search", searchPh: "Note, category, name or amount",
   allMonths: "All months", noMatch: "No matches", remind: "Remind", settle: "Settle",
   settleHint: "Offset what they owe you against what you owe them", settleAsk: "Settle by offsetting"
+});
+Object.assign(I18N.bn, { inviteExpiry: "কোডের মেয়াদ", exp1h: "১ ঘণ্টা", exp24h: "২৪ ঘণ্টা", exp7d: "৭ দিন" });
+Object.assign(I18N.en, { inviteExpiry: "Code expires after", exp1h: "1 hour", exp24h: "24 hours", exp7d: "7 days" });
+Object.assign(I18N.bn, {
+  deleteAcct: "অ্যাকাউন্ট মুছুন", deleteWarn: "এটি স্থায়ীভাবে আপনার লগইন অ্যাকাউন্ট মুছে ফেলবে, ফেরানো যাবে না",
+  ownedWarn: "আপনার মালিকানার দোকান ও তার সব তথ্যও মুছে যাবে:", staffWarn: "অন্য দোকানে আপনার যোগ করা এন্ট্রি থাকবে, কিন্তু আপনার নাম ছাড়া",
+  typeEmail: "নিশ্চিত করতে আপনার ইমেইল লিখুন", deleteForever: "স্থায়ীভাবে মুছুন", emailMismatch: "ইমেইল মেলেনি", acctDeleted: "অ্যাকাউন্ট মুছে ফেলা হয়েছে"
+});
+Object.assign(I18N.en, {
+  deleteAcct: "Delete my account", deleteWarn: "This permanently deletes your login account and can't be undone",
+  ownedWarn: "Shops you own, and all their data, will be deleted too:", staffWarn: "Entries you added to other shops stay, without your name",
+  typeEmail: "Type your email to confirm", deleteForever: "Delete permanently", emailMismatch: "The email doesn't match", acctDeleted: "Your account was deleted"
 });
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

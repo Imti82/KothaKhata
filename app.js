@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -526,14 +526,15 @@
         : `<span class="role">${t("role_" + m.role)}</span>`}</span></div>`).join("");
     let html = `<section class="card"><h2>${t("members")}</h2>${members}
       ${isOwner ? "" : `<button class="btn" data-act="leave">${t("leave")}</button>`}</section>`;
-    if (!isOwner) return html + `<p class="muted span2">${t("ownerOnly")}</p>`;
+    if (!isOwner) return html + accountCard() + `<p class="muted span2">${t("ownerOnly")}</p>`;
 
     html += `<section class="card"><h2>${t("invite")}</h2>
       <label>${t("inviteRole")}<select id="inviteRole"><option value="staff">${t("role_staff")}</option><option value="viewer">${t("role_viewer")}</option></select></label>
+      <label>${t("inviteExpiry")}<select id="inviteExpiry"><option value="1">${t("exp1h")}</option><option value="24" selected>${t("exp24h")}</option><option value="168">${t("exp7d")}</option></select></label>
       <button class="btn" data-act="invite">${t("createInvite")}</button>
       ${S.invite ? `<div class="code">${esc(S.invite)}</div><button class="btn" data-act="copy">${t("copy")}</button>` : ""}
       ${T.invites.length ? `<h3 class="sub">${t("pending")}</h3>${T.invites.map((i) => `<div class="row">
-        <span><span class="num">${esc(i.code)}</span> <span class="muted">· ${t("role_" + i.role)} · ${fmtDate(i.expires_at.slice(0, 10))}</span></span>
+        <span><span class="num">${esc(i.code)}</span> <span class="muted">· ${t("role_" + i.role)} · ${fmtTime(i.expires_at)}</span></span>
         <span class="actions"><button class="btn sm" data-act="copycode" data-v="${esc(i.code)}">${t("copy")}</button>
         <button class="icon-btn sm" data-act="revoke" data-v="${i.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button></span></div>`).join("")}` : ""}
       <p class="muted">${t("inviteHint")}</p></section>`;
@@ -555,7 +556,7 @@
         return `<div class="log"><span class="muted num">${fmtTime(l.created_at)}</span><span><b>${who}</b> ${lang === "bn" ? `${what} ${verb}` : `${verb} ${what}`}<br><span class="muted num">${esc(logDetail(l))}</span></span></div>`;
       }).join("") : `<p class="muted">${T.busy ? t("loading") : t("noActivity")}</p>`}</section>
       <p class="msg span2" role="alert">${esc(T.err)}</p>`;
-    return html;
+    return html + accountCard();
   }
 
   async function loadTeamData() {
@@ -571,6 +572,7 @@
       sb.from("activity_log").select("id, actor_id, table_name, action, old_data, new_data, created_at").eq("shop_id", S.shopId).order("created_at", { ascending: false }).limit(50)
     ]);
     T.invites = inv.data || [];
+    if (S.invite && !T.invites.some((i) => i.code === S.invite)) S.invite = "";   // a used or expired code disappears from the screen
     T.budgets = Object.fromEntries((bud.data || []).map((b) => [b.category, b.monthly_limit]));
     T.staff = stf.data || [];
     T.log = log.data || [];
@@ -860,6 +862,49 @@
     await loadDues();
   }
 
+  /* ---------- account (sign out and delete) ---------- */
+  async function signOutLocal() {
+    // local sign-out never waits on the server, and the stored login is cleared even if it was stale
+    try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise((r) => setTimeout(r, 2000))]); } catch (_) { /* ignore */ }
+    Object.keys(localStorage).filter((k) => k.startsWith("sb-")).forEach((k) => localStorage.removeItem(k));
+    S.user = null; S.shops = []; S.team = []; S.shopId = null; S.tab = "home"; S.msg = ""; S.invite = "";
+    S.X = { open: false, email: "", busy: false, err: "" };
+  }
+
+  function accountCard() {
+    const X = S.X, email = (S.user && S.user.email) || "";
+    const owned = S.shops.filter((x) => x.role === "owner").map((x) => x.name);
+    if (!X.open) return `<section class="card span2"><h2>${t("account")}</h2><p class="muted">${esc(email)}</p><button class="btn" data-act="acctopen">${t("deleteAcct")}</button></section>`;
+    return `<section class="card span2"><h2>${t("deleteAcct")}</h2>
+      <p>${t("deleteWarn")}</p>
+      ${owned.length ? `<p class="neg"><b>${t("ownedWarn")}</b> ${esc(owned.join(", "))}</p>` : `<p class="muted">${t("staffWarn")}</p>`}
+      <label>${t("typeEmail")}<input data-x="email" value="${esc(X.email)}" autocomplete="off" placeholder="${esc(email)}"></label>
+      <div class="btns"><button class="btn primary" data-act="acctdelete" ${X.busy ? "disabled" : ""}>${t("deleteForever")}</button><button class="btn" data-act="acctcancel">${t("back")}</button></div>
+      <p class="msg" role="alert">${esc(X.err)}</p></section>`;
+  }
+
+  async function deleteAccount() {
+    const X = S.X, email = String((S.user && S.user.email) || "").toLowerCase();
+    if (X.email.trim().toLowerCase() !== email) { X.err = t("emailMismatch"); return render(); }
+    X.busy = true; X.err = ""; render();
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) throw new Error(t("relogin"));
+      const res = await fetch(`${cfg.SUPABASE_URL}/functions/v1/delete-account`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ confirm: email })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) throw new Error(data.error || `Function error (${res.status})`);
+      await signOutLocal();
+      render();
+      setTimeout(() => { S.msg = t("acctDeleted"); render(); }, 150);   // the sign-out event clears messages, so set it after
+      return;
+    } catch (e) { X.err = e.message || String(e); }
+    X.busy = false; render();
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -889,7 +934,7 @@
   async function createInvite() {
     const role = $("#inviteRole").value;
     const { data, error } = await sb.from("shop_invites")
-      .insert({ shop_id: S.shopId, role }).select("code").single();
+      .insert({ shop_id: S.shopId, role, expires_at: new Date(Date.now() + Number($("#inviteExpiry").value || 24) * 3600000).toISOString() }).select("code").single();
     S.invite = error ? error.message : data.code;
     render();
     loadTeamData();
@@ -913,6 +958,9 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "acctopen") { S.X.open = true; S.X.err = ""; render(); }
+    else if (act === "acctcancel") { S.X = { open: false, email: "", busy: false, err: "" }; render(); }
+    else if (act === "acctdelete") deleteAccount();
     else if (act === "edit") { const r = S.led.rows.find((x) => x.id === v); S.E = { id: r.id, type: r.type, amount: String(r.amount), category: r.category, wallet: r.wallet, account: r.account, txn_date: r.txn_date, note: r.note || "", busy: false, err: "" }; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
     else if (act === "editcancel") { S.E = null; render(); }
     else if (act === "editsave") saveEdit();
@@ -928,13 +976,7 @@
     else if (act === "ddel") deleteDue(v);
     else if (act === "copycode") { try { await navigator.clipboard.writeText(v); a.textContent = t("copied"); } catch (_) {} }
     else if (act === "del") delRow(v);
-    else if (act === "logout") {
-      // local sign-out never waits on the server, and the stored login is cleared even if it was stale
-      try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise((r) => setTimeout(r, 2000))]); } catch (_) { /* ignore */ }
-      Object.keys(localStorage).filter((k) => k.startsWith("sb-")).forEach((k) => localStorage.removeItem(k));
-      S.user = null; S.shops = []; S.team = []; S.shopId = null; S.tab = "home"; S.msg = ""; S.invite = "";
-      render();
-    }
+    else if (act === "logout") { await signOutLocal(); render(); }
     else if (act === "swap") { e.preventDefault(); S.mode = S.mode === "login" ? "signup" : "login"; S.msg = ""; render(); }
     else if (act === "invite") createInvite();
     else if (act === "vlang") { S.add.text = ($("#addText") ? $("#addText").value : S.add.text); S.voice = v; localStorage.setItem("voiceLang", v); render(); }
@@ -967,6 +1009,7 @@
     if (el.dataset.dform) { S.D.form[el.dataset.dform] = el.value; return; }
     if (el.dataset.pay) { S.D.pay[el.dataset.pay] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.cash) { cashInput(el); return; }
+    if (el.dataset.x) { S.X[el.dataset.x] = el.value; return; }
     if (el.dataset.edit) { S.E[el.dataset.edit] = el.value; return; }
     if (el.dataset.led === "q") { S.led.q = el.value; const pp = $("#paper"); if (pp) pp.innerHTML = ledgerRows(curShop()); return; }
     if (el.dataset.led === "all") { S.led.all = el.checked; loadLedger(); return; }

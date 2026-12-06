@@ -222,12 +222,11 @@
   }
   const toBase64 = (blob) => new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
 
-  async function mic() {
-    const A = S.add;
-    if (A.listening && recorder) { recorder.stop(); return; }   // tap again to stop
-    if (!navigator.mediaDevices || !window.MediaRecorder) { A.err = t("noSpeech"); return render(); }
+  async function startRec(st, onAudio) {
+    if (recorder) { recorder.stop(); return; }   // tap again to stop
+    if (!navigator.mediaDevices || !window.MediaRecorder) { st.err = t("noSpeech"); return render(); }
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-    catch (e) { A.err = e.name === "NotReadableError" ? t("micAborted") : t("micBlocked"); return render(); }
+    catch (e) { st.err = e.name === "NotReadableError" ? t("micAborted") : t("micBlocked"); return render(); }
     chunks = [];
     recorder = new MediaRecorder(stream);
     recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -235,16 +234,20 @@
       clearTimeout(recTimer);
       stream.getTracks().forEach((tr) => tr.stop());
       const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
-      recorder = null; A.listening = false;
-      if (blob.size < 2000) { A.err = t("noSpeechHeard"); return render(); }
-      A.busy = true; A.err = ""; render();
-      try { await callParser({ audio: await toBase64(await toWav(blob)), mime: "audio/wav" }); }
-      catch (e) { A.busy = false; A.err = t("audioFail"); render(); }
+      recorder = null; st.listening = false;
+      if (blob.size < 2000) { st.err = t("noSpeechHeard"); return render(); }
+      st.busy = true; st.err = ""; render();
+      try { await onAudio(await toBase64(await toWav(blob))); }
+      catch (e) { st.busy = false; st.err = t("audioFail"); render(); }
     };
     recorder.start();
-    A.listening = true; A.err = ""; A.saved = 0; render();
+    st.listening = true; st.err = "";
+    if (st === S.add) st.saved = 0;
+    render();
     recTimer = setTimeout(() => recorder && recorder.stop(), 30000);   // 30 second limit
   }
+  const mic = () => startRec(S.add, (b64) => callParser({ audio: b64, mime: "audio/wav" }));
+  const askMic = () => startRec(S.Q, askByVoice);
 
   async function callParser(payload) {
     const A = S.add;
@@ -991,7 +994,7 @@
     const note = prev && prev.out > 0
       ? `<p class="muted">${t("vsLast")}: ${cur.out >= prev.out ? "+" : "−"}${new Intl.NumberFormat(loc(), { style: "percent", maximumFractionDigits: 0 }).format(Math.abs(cur.out - prev.out) / prev.out)}</p>` : "";
     return `<section class="card"><h2>${t("trend")}</h2>
-      <svg viewBox="0 0 ${W} 135" role="img" aria-label="${t("trend")}" class="trend">${bars}<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="var(--line)"/></svg>
+      <svg viewBox="0 0 ${W} 146" role="img" aria-label="${t("trend")}" class="trend">${bars}<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="var(--line)"/></svg>
       <div class="legendrow"><span><i style="background:var(--d2)"></i>${t("colIn")}</span><span><i style="background:var(--d1)"></i>${t("colOut")}</span></div>${note}</section>`;
   }
 
@@ -999,7 +1002,9 @@
     const Q = S.Q;
     return `<section class="card span2"><h2>${t("askTitle")}</h2><p class="muted">${t("askHint")}</p>
       <div class="btns"><input data-q="q" value="${esc(Q.q)}" maxlength="300" placeholder="${esc(t("askPh"))}" aria-label="${t("askTitle")}" style="flex:1">
+        <button class="icon-btn mic-sm ${Q.listening ? "on" : ""}" data-act="askmic" ${Q.busy ? "disabled" : ""} aria-label="${Q.listening ? t("listening") : t("speak")}" title="${Q.listening ? t("listening") : t("speak")}">${ic(Q.listening ? "stop" : "mic")}</button>
         <button class="btn primary" data-act="ask" ${Q.busy ? "disabled" : ""} style="flex:none">${Q.busy ? t("thinking") : t("ask")}</button></div>
+      ${Q.listening ? `<p class="muted">${t("listening")}</p>` : Q.busy ? `<p class="muted">${t("thinking")}</p>` : ""}
       ${Q.a ? `<p class="answer">${esc(Q.a)}</p>` : ""}<p class="msg" role="alert">${esc(Q.err)}</p></section>`;
   }
 
@@ -1017,20 +1022,34 @@
     return data;
   }
 
+  function askContext() {
+    const recent = [...S.I.tx].sort((a, b) => b.txn_date.localeCompare(a.txn_date)).slice(0, 100)
+      .map((r) => ({ date: r.txn_date, type: r.type, category: r.category, amount: Number(r.amount), account: r.account, note: String(r.note || "").slice(0, 60) }));
+    return {
+      currency: "BDT taka", accountFilter: S.led.acct, selectedMonth: S.led.month,
+      months: monthSeries().map((x) => ({ month: x.key, income: r2(x.inc), expense: r2(x.out), expenseByCategory: x.cats })),
+      openDues: S.I.dues.slice(0, 60).map((d) => ({ person: S.I.names[d.contact_id] || "?", direction: d.direction, remaining: r2(Number(d.amount) - Number(d.paid_amount)), due: d.due_date })),
+      budgets: S.I.budgets, recentEntries: recent
+    };
+  }
+
   async function askLedger() {
     const Q = S.Q, question = Q.q.trim();
     if (!question || Q.busy) return;
     Q.busy = true; Q.err = ""; Q.a = ""; render();
     try {
-      const recent = [...S.I.tx].sort((a, b) => b.txn_date.localeCompare(a.txn_date)).slice(0, 100)
-        .map((r) => ({ date: r.txn_date, type: r.type, category: r.category, amount: Number(r.amount), account: r.account, note: String(r.note || "").slice(0, 60) }));
-      const context = {
-        currency: "BDT taka", accountFilter: S.led.acct, selectedMonth: S.led.month,
-        months: monthSeries().map((x) => ({ month: x.key, income: r2(x.inc), expense: r2(x.out), expenseByCategory: x.cats })),
-        openDues: S.I.dues.slice(0, 60).map((d) => ({ person: S.I.names[d.contact_id] || "?", direction: d.direction, remaining: r2(Number(d.amount) - Number(d.paid_amount)), due: d.due_date })),
-        budgets: S.I.budgets, recentEntries: recent
-      };
-      const data = await fnPost("bright-task", { ask: question, context });
+      const data = await fnPost("bright-task", { ask: question, context: askContext() });
+      Q.a = data.answer || "";
+    } catch (e) { Q.err = e.message || String(e); }
+    Q.busy = false; render();
+  }
+
+  async function askByVoice(b64) {
+    const Q = S.Q;
+    Q.a = "";
+    try {
+      const data = await fnPost("bright-task", { mode: "ask", audio: b64, mime: "audio/wav", context: askContext() });
+      Q.q = data.question || Q.q;
       Q.a = data.answer || "";
     } catch (e) { Q.err = e.message || String(e); }
     Q.busy = false; render();
@@ -1090,6 +1109,7 @@
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
     else if (act === "ask") askLedger();
+    else if (act === "askmic") askMic();
     else if (act === "acctopen") { S.X.open = true; S.X.err = ""; render(); }
     else if (act === "acctcancel") { S.X = { open: false, email: "", busy: false, err: "" }; render(); }
     else if (act === "acctdelete") deleteAccount();

@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {} }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -136,7 +136,7 @@
 
     let body;
     if (S.tab === "home") {
-      body = dash() + `
+      body = dash() + askCard() + `
         <section class="card">
           <h2>${esc(shop.name)}</h2>
           <p class="muted">${t("yourRole")}: ${t("role_" + shop.role)}</p>
@@ -382,7 +382,7 @@
 
   function dash() {
     const L = S.led, st = stats(L.rows), td = stats(L.rows.filter((r) => r.txn_date === todayStr()));
-    return controls(false) + `
+    return controls(false) + budgetBanner() + `
       <section class="card">
         <p class="muted">${t("net")}</p>
         <p class="figure num">${st.net < 0 ? "−" : ""}${money(Math.abs(st.net))}</p>
@@ -393,7 +393,7 @@
         <p class="muted num">${t("today")}: +${money(td.inc)} / −${money(td.out)}</p>
         <p class="msg" role="alert">${esc(L.err)}</p>
       </section>
-      ${donut(st)}`;
+      ${forecastCard()}${budgetCard()}${donut(st)}${trendCard()}`;
   }
 
   function donut(st) {
@@ -487,6 +487,7 @@
     L.busy = false;
     if (error) L.err = error.message; else L.rows = data;
     render();
+    if (S.tab === "home") loadInsights();
   }
 
   async function delRow(id) {
@@ -905,6 +906,136 @@
     X.busy = false; render();
   }
 
+  /* ---------- insights: budgets, forecast, trend, ask your ledger (Stage 10) ---------- */
+  async function loadInsights() {
+    if (!S.shopId) return;
+    const I = S.I, [cy, cm] = todayStr().split("-").map(Number);
+    const from = new Date(Date.UTC(cy, cm - 12, 1)).toISOString().slice(0, 10);
+    const [b, tx, dd, cc] = await Promise.all([
+      sb.from("budgets").select("category, monthly_limit").eq("shop_id", S.shopId),
+      sb.from("transactions").select("type, category, amount, account, txn_date, note").eq("shop_id", S.shopId).gte("txn_date", from).limit(6000),
+      sb.from("dues").select("contact_id, direction, amount, paid_amount, due_date").eq("shop_id", S.shopId).eq("status", "open").limit(500),
+      sb.from("contacts").select("id, name").eq("shop_id", S.shopId).limit(1000)
+    ]);
+    I.budgets = Object.fromEntries((b.data || []).map((x) => [x.category, Number(x.monthly_limit)]));
+    I.tx = tx.data || []; I.dues = dd.data || [];
+    I.names = Object.fromEntries((cc.data || []).map((c) => [c.id, c.name]));
+    if (S.tab === "home") render();
+  }
+
+  // twelve months ending this month, with the same filters as the dashboard (no transfers, chosen account)
+  function monthSeries() {
+    const [cy, cm] = todayStr().split("-").map(Number);
+    const keys = Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(cy, cm - 12 + i, 1)).toISOString().slice(0, 7));
+    const map = Object.fromEntries(keys.map((k) => [k, { key: k, inc: 0, out: 0, cats: {} }]));
+    for (const r of S.I.tx) {
+      if (r.category === "transfer" || (S.led.acct !== "all" && r.account !== S.led.acct)) continue;
+      const m = map[r.txn_date.slice(0, 7)];
+      if (!m) continue;
+      const a = Number(r.amount);
+      if (r.type === "income") m.inc += a; else { m.out += a; m.cats[r.category] = r2((m.cats[r.category] || 0) + a); }
+    }
+    return keys.map((k) => map[k]);
+  }
+
+  function budgetRows() {
+    const lim = S.I.budgets, spent = Object.fromEntries(stats(S.led.rows).cats);
+    return Object.keys(lim).map((c) => ({ c, v: spent[c] || 0, limit: lim[c], p: (spent[c] || 0) / lim[c] })).sort((a, b) => b.p - a.p);
+  }
+  function budgetBanner() {
+    const over = budgetRows().filter((r) => r.p >= 1);
+    return over.length ? `<section class="card span2"><p class="neg"><b>${t("overBudget")}</b> ${over.map((r) => t("cat_" + r.c)).join(", ")}</p></section>` : "";
+  }
+  function budgetCard() {
+    const rows = budgetRows();
+    if (!rows.length) return "";
+    return `<section class="card"><h2>${t("budgets")}</h2>${rows.map((r) => `<div class="bud-row">
+        <div class="row"><span>${t("cat_" + r.c)}</span><span class="num muted">${money(r.v)} / ${money(r.limit)}</span></div>
+        <div class="cb-track"><div class="cb-fill ${r.p >= 1 ? "over" : r.p >= 0.8 ? "warn" : ""}" style="width:${Math.max(r.v > 0 ? 3 : 0, Math.min(100, Math.round(r.p * 100)))}%"></div></div></div>`).join("")}</section>`;
+  }
+
+  function forecastCard() {
+    const L = S.led, today = todayStr();
+    if (L.month !== today.slice(0, 7)) return "";
+    const d = Number(today.slice(8, 10)), [y, m] = today.split("-").map(Number), N = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const st = stats(L.rows);
+    if (d < 3 || (st.inc === 0 && st.out === 0)) return `<section class="card"><h2>${t("forecast")}</h2><p class="muted">${t("forecastWait")}</p></section>`;
+    const projNet = r2(st.net + (st.inc / d - st.out / d) * (N - d));
+    const end = `${today.slice(0, 7)}-${String(N).padStart(2, "0")}`;
+    const due = S.I.dues.filter((x) => x.due_date && x.due_date <= end), rem = (x) => Number(x.amount) - Number(x.paid_amount);
+    const recv = r2(due.filter((x) => x.direction === "receivable").reduce((a, x) => a + rem(x), 0));
+    const pay = r2(due.filter((x) => x.direction === "payable").reduce((a, x) => a + rem(x), 0));
+    return `<section class="card"><h2>${t("forecast")}</h2>
+      <p class="muted">${t("forecastMonthEnd")}</p>
+      <p class="figure num ${projNet < 0 ? "neg" : ""}">${projNet < 0 ? "−" : ""}${money(Math.abs(projNet))}</p>
+      <div class="split"><div><span class="muted">${t("duesIn")}</span><b class="num pos">+${money(recv)}</b></div><div><span class="muted">${t("duesOut")}</span><b class="num">−${money(pay)}</b></div></div>
+      <p class="muted">${t("forecastNote")}</p></section>`;
+  }
+
+  function trendCard() {
+    const series = monthSeries(), i = Math.max(0, series.findIndex((x) => x.key === S.led.month));
+    const shown = series.slice(Math.max(0, i - 5), i + 1);
+    const max = Math.max(...shown.flatMap((x) => [x.inc, x.out]));
+    if (!(max > 0)) return `<section class="card"><h2>${t("trend")}</h2><p class="muted">${S.led.busy ? t("loading") : t("noData")}</p></section>`;
+    const W = 320, base = 120, bw = 14, step = W / shown.length;
+    const h = (v) => Math.max(v > 0 ? 2 : 0, Math.round((v / max) * (base - 8)));
+    const bars = shown.map((x, k) => {
+      const cx = k * step + step / 2;
+      const label = new Intl.DateTimeFormat(loc(), { month: "short", timeZone: "UTC" }).format(new Date(x.key + "-01T00:00:00Z"));
+      return `<g><title>${label}: ${t("colIn")} ${money(x.inc)}, ${t("colOut")} ${money(x.out)}</title>
+        <rect x="${cx - bw - 1}" y="${base - h(x.inc)}" width="${bw}" height="${h(x.inc)}" rx="3" fill="var(--d2)"/>
+        <rect x="${cx + 1}" y="${base - h(x.out)}" width="${bw}" height="${h(x.out)}" rx="3" fill="var(--d1)"/>
+        <text x="${cx}" y="${base + 18}" text-anchor="middle" class="tick">${label}</text></g>`;
+    }).join("");
+    const cur = series[i], prev = series[i - 1];
+    const note = prev && prev.out > 0
+      ? `<p class="muted">${t("vsLast")}: ${cur.out >= prev.out ? "+" : "−"}${new Intl.NumberFormat(loc(), { style: "percent", maximumFractionDigits: 0 }).format(Math.abs(cur.out - prev.out) / prev.out)}</p>` : "";
+    return `<section class="card"><h2>${t("trend")}</h2>
+      <svg viewBox="0 0 ${W} 135" role="img" aria-label="${t("trend")}" class="trend">${bars}<line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="var(--line)"/></svg>
+      <div class="legendrow"><span><i style="background:var(--d2)"></i>${t("colIn")}</span><span><i style="background:var(--d1)"></i>${t("colOut")}</span></div>${note}</section>`;
+  }
+
+  function askCard() {
+    const Q = S.Q;
+    return `<section class="card span2"><h2>${t("askTitle")}</h2><p class="muted">${t("askHint")}</p>
+      <div class="btns"><input data-q="q" value="${esc(Q.q)}" maxlength="300" placeholder="${esc(t("askPh"))}" aria-label="${t("askTitle")}" style="flex:1">
+        <button class="btn primary" data-act="ask" ${Q.busy ? "disabled" : ""} style="flex:none">${Q.busy ? t("thinking") : t("ask")}</button></div>
+      ${Q.a ? `<p class="answer">${esc(Q.a)}</p>` : ""}<p class="msg" role="alert">${esc(Q.err)}</p></section>`;
+  }
+
+  async function fnPost(name, payload) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error(t("relogin"));
+    const send = (token) => fetch(`${cfg.SUPABASE_URL}/functions/v1/${name}`, {
+      method: "POST", headers: { "Content-Type": "application/json", apikey: cfg.SUPABASE_KEY, Authorization: `Bearer ${token}` }, body: JSON.stringify(payload)
+    });
+    let res = await send(session.access_token);
+    if (res.status === 401) { const fresh = (await sb.auth.refreshSession()).data.session; if (fresh) res = await send(fresh.access_token); }
+    const data = await res.json().catch(() => ({}));
+    if (data.error) throw new Error(data.error);
+    if (!res.ok) throw new Error(`${data.message || "Function error"} (${res.status})`);
+    return data;
+  }
+
+  async function askLedger() {
+    const Q = S.Q, question = Q.q.trim();
+    if (!question || Q.busy) return;
+    Q.busy = true; Q.err = ""; Q.a = ""; render();
+    try {
+      const recent = [...S.I.tx].sort((a, b) => b.txn_date.localeCompare(a.txn_date)).slice(0, 100)
+        .map((r) => ({ date: r.txn_date, type: r.type, category: r.category, amount: Number(r.amount), account: r.account, note: String(r.note || "").slice(0, 60) }));
+      const context = {
+        currency: "BDT taka", accountFilter: S.led.acct, selectedMonth: S.led.month,
+        months: monthSeries().map((x) => ({ month: x.key, income: r2(x.inc), expense: r2(x.out), expenseByCategory: x.cats })),
+        openDues: S.I.dues.slice(0, 60).map((d) => ({ person: S.I.names[d.contact_id] || "?", direction: d.direction, remaining: r2(Number(d.amount) - Number(d.paid_amount)), due: d.due_date })),
+        budgets: S.I.budgets, recentEntries: recent
+      };
+      const data = await fnPost("bright-task", { ask: question, context });
+      Q.a = data.answer || "";
+    } catch (e) { Q.err = e.message || String(e); }
+    Q.busy = false; render();
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -958,6 +1089,7 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "ask") askLedger();
     else if (act === "acctopen") { S.X.open = true; S.X.err = ""; render(); }
     else if (act === "acctcancel") { S.X = { open: false, email: "", busy: false, err: "" }; render(); }
     else if (act === "acctdelete") deleteAccount();
@@ -1009,6 +1141,7 @@
     if (el.dataset.dform) { S.D.form[el.dataset.dform] = el.value; return; }
     if (el.dataset.pay) { S.D.pay[el.dataset.pay] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.cash) { cashInput(el); return; }
+    if (el.dataset.q !== undefined) { S.Q.q = el.value; return; }
     if (el.dataset.x) { S.X[el.dataset.x] = el.value; return; }
     if (el.dataset.edit) { S.E[el.dataset.edit] = el.value; return; }
     if (el.dataset.led === "q") { S.led.q = el.value; const pp = $("#paper"); if (pp) pp.innerHTML = ledgerRows(curShop()); return; }
@@ -1016,6 +1149,10 @@
     if (el.dataset.led) { S.led[el.dataset.led] = el.value; render(); }
     else if (el.id === "addText") S.add.text = el.value;
     else if (el.dataset.e !== undefined) S.add.entries[+el.dataset.e][el.dataset.f] = el.value;
+  });
+
+  app.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.dataset && e.target.dataset.q !== undefined) { e.preventDefault(); askLedger(); }
   });
 
   app.addEventListener("submit", async (e) => {

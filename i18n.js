@@ -179,5 +179,19 @@ Object.assign(I18N.en, {
   ownedWarn: "Shops you own, and all their data, will be deleted too:", staffWarn: "Entries you added to other shops stay, without your name",
   typeEmail: "Type your email to confirm", deleteForever: "Delete permanently", emailMismatch: "The email doesn't match", acctDeleted: "Your account was deleted"
 });
+Object.assign(I18N.bn, {
+  trend: "মাসিক আয় ও খরচ", vsLast: "গত মাসের তুলনায় খরচ", forecast: "পূর্বাভাস",
+  forecastMonthEnd: "মাস শেষে প্রত্যাশিত নিট, দৈনিক গড় থেকে", forecastWait: "পূর্বাভাসের জন্য আরও কয়েক দিনের এন্ট্রি দরকার",
+  duesIn: "এই মাসে পাওনা বাকি", duesOut: "এই মাসে দেনা বাকি", forecastNote: "এটি একটি আনুমানিক হিসাব",
+  overBudget: "বাজেট ছাড়িয়েছে:", askTitle: "খাতাকে জিজ্ঞাসা করুন", askHint: "যেমন: এই মাসে ভাড়া বাবদ কত খরচ হয়েছে?",
+  askPh: "আপনার প্রশ্ন লিখুন", ask: "জিজ্ঞাসা"
+});
+Object.assign(I18N.en, {
+  trend: "Cash in and out by month", vsLast: "Spending vs last month", forecast: "Forecast",
+  forecastMonthEnd: "Expected net at month end, from your daily average", forecastWait: "A few more days of entries are needed for a forecast",
+  duesIn: "Dues to receive this month", duesOut: "Dues to pay this month", forecastNote: "This is an estimate",
+  overBudget: "Over budget:", askTitle: "Ask your ledger", askHint: "For example: how much did I spend on rent this month?",
+  askPh: "Type your question", ask: "Ask"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

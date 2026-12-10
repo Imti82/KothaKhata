@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {} }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {} }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -52,6 +52,8 @@
     print: '<path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
     edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/>',
     chat: '<path d="M21 12a8 8 0 01-11.6 7.1L3 21l1.9-6.2A8 8 0 1121 12z"/>',
+    pause: '<path d="M8 5v14M16 5v14"/>',
+    play: '<path d="M7 4l13 8-13 8z"/>',
     cash: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
     team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
@@ -546,6 +548,8 @@
     html += `<section class="card"><h2>${t("budgets")}</h2><p class="muted">${t("budgetsHint")}</p>
       ${BCATS.map((c) => `<label class="bud"><span>${t("cat_" + c)}</span><input type="number" inputmode="decimal" min="0" step="1" data-bud="${c}" value="${T.budgets[c] ?? ""}" placeholder="—"></label>`).join("")}</section>`;
 
+    html += recurringCard();
+
     html += `<section class="card"><div class="row"><h2>${t("byPerson")}</h2><div class="stepper">
         <button class="icon-btn" data-act="mshift" data-v="-1" aria-label="${t("prev")}">${ic("prev")}</button>
         <b class="month">${monthLabel()}</b>
@@ -567,6 +571,7 @@
     const T = S.T;
     if (!S.shopId || !curShop() || curShop().role !== "owner") return;
     T.busy = true; T.err = ""; render();
+    loadRecurring();
     const [y, m] = S.led.month.split("-").map(Number);
     const from = `${S.led.month}-01`, to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
     const [inv, bud, stf, log] = await Promise.all([
@@ -1055,6 +1060,93 @@
     Q.busy = false; render();
   }
 
+  /* ---------- recurring entries ---------- */
+  const occ = (y, m, day) => {   // m is 1-12; short months use their last day
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
+  };
+  const occurrenceAfter = (iso, day) => {
+    const [y, m] = iso.split("-").map(Number);
+    return m === 12 ? occ(y + 1, 1, day) : occ(y, m + 1, day);
+  };
+  const firstOccurrence = (day) => {
+    const today = todayStr(), [y, m] = today.split("-").map(Number), thisMonth = occ(y, m, day);
+    return thisMonth >= today ? thisMonth : occurrenceAfter(thisMonth, day);
+  };
+
+  // runs when someone opens the app: adds every entry that came due, once (the TrxID-style key blocks duplicates)
+  async function runRecurring() {
+    const shop = curShop();
+    if (!shop || shop.role === "viewer") return;
+    const today = todayStr();
+    const { data: rules, error } = await sb.from("recurring_entries").select("*").eq("shop_id", S.shopId).eq("active", true).lte("next_date", today);
+    if (error || !rules || !rules.length) return;
+    for (const r of rules) {
+      let next = r.next_date, n = 0;
+      while (next <= today && n < 12) {
+        const { error: e } = await sb.from("transactions").insert({ shop_id: S.shopId, type: r.type, category: r.category, amount: r.amount, note: r.note, account: r.account, wallet: r.wallet, txn_date: next, ext_ref: `rec:${r.id}:${next}`, source: "manual" });
+        if (e && e.code !== "23505") return;   // a real problem: try again next time
+        next = occurrenceAfter(next, r.day_of_month);
+        n++;
+      }
+      await sb.from("recurring_entries").update({ next_date: next }).eq("id", r.id);
+    }
+  }
+
+  async function loadRecurring() {
+    if (!S.shopId) return;
+    const { data, error } = await sb.from("recurring_entries").select("id, type, category, amount, note, account, wallet, day_of_month, next_date, active").eq("shop_id", S.shopId).order("created_at");
+    S.R.rules = data || [];
+    if (error) S.R.err = error.message;
+    render();
+  }
+
+  function recurringCard() {
+    const R = S.R, f = R.form;
+    const sel = (key, opts, pre) => `<select data-rform="${key}" aria-label="${key}">${opts.map((o) => `<option value="${o}" ${f[key] === o ? "selected" : ""}>${t(pre + o)}</option>`).join("")}</select>`;
+    const rows = R.rules.map((r) => `<div class="row"><span>${esc(r.note || t("cat_" + r.category))}<br>
+        <span class="muted num">${t("monthlyOn").replace("{n}", numFmt(r.day_of_month))} · ${t("wl_" + r.wallet)} · ${r.active ? t("nextOn") + " " + fmtDate(r.next_date) : t("paused")}</span></span>
+      <span class="actions"><b class="num">${money(r.amount)}</b>
+        <button class="icon-btn sm" data-act="rpause" data-v="${r.id}" aria-label="${r.active ? t("pause") : t("resume")}" title="${r.active ? t("pause") : t("resume")}">${ic(r.active ? "pause" : "play", 16)}</button>
+        <button class="icon-btn sm" data-act="rdel" data-v="${r.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button></span></div>`).join("");
+    const form = f ? `<div class="grid2">${sel("type", TYPES, "ty_")}<input data-rform="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(f.amount)}" placeholder="${esc(t("amount"))}" aria-label="${t("amount")}"></div>
+        <div class="grid2">${sel("category", CATS, "cat_")}${sel("wallet", WALLETS, "wl_")}</div>
+        <div class="grid2">${sel("account", ACCTS, "ac_")}<input data-rform="day" type="number" inputmode="numeric" min="1" max="31" step="1" value="${esc(f.day)}" placeholder="${esc(t("dayOfMonth"))}" aria-label="${t("dayOfMonth")}"></div>
+        <input data-rform="note" maxlength="300" value="${esc(f.note)}" placeholder="${esc(t("note"))}" aria-label="${t("note")}">
+        <div class="btns"><button class="btn primary" data-act="rsave" ${R.busy ? "disabled" : ""}>${t("saveRule")}</button><button class="btn" data-act="rcancel">${t("back")}</button></div>`
+      : `<button class="btn" data-act="rnew">${t("addRecurring")}</button>`;
+    return `<section class="card"><h2>${t("recurring")}</h2><p class="muted">${t("recurringHint")}</p>
+      ${rows || `<p class="muted">${t("noRecurring")}</p>`}${form}<p class="msg" role="alert">${esc(R.err)}</p></section>`;
+  }
+
+  async function saveRecurring() {
+    const R = S.R, f = R.form, amount = Number(f.amount), day = Math.round(Number(f.day));
+    if (!(amount > 0)) { R.err = t("amountNeeded"); return render(); }
+    if (!(day >= 1 && day <= 31)) { R.err = t("dayNeeded"); return render(); }
+    R.busy = true; R.err = ""; render();
+    const { error } = await sb.from("recurring_entries").insert({ shop_id: S.shopId, type: f.type, category: f.category, amount, note: String(f.note || "").trim() || null, account: f.account, wallet: f.wallet, day_of_month: day, next_date: firstOccurrence(day) });
+    R.busy = false;
+    if (error) { R.err = error.message; return render(); }
+    R.form = null;
+    await loadRecurring();
+  }
+
+  async function toggleRecurring(id) {
+    const r = S.R.rules.find((x) => x.id === id);
+    // resuming starts from the next upcoming date, so paused months are not backfilled
+    const patch = r.active ? { active: false } : { active: true, next_date: firstOccurrence(r.day_of_month) };
+    const { error } = await sb.from("recurring_entries").update(patch).eq("id", id);
+    if (error) S.R.err = error.message;
+    await loadRecurring();
+  }
+
+  async function deleteRecurring(id) {
+    if (!confirm(t("delAsk"))) return;
+    const { error } = await sb.from("recurring_entries").delete().eq("id", id);
+    if (error) S.R.err = error.message;
+    await loadRecurring();
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -1077,6 +1169,7 @@
     if (!S.shops.find((s) => s.id === S.shopId)) S.shopId = S.shops[0] ? S.shops[0].id : null;
     if (S.shopId) localStorage.setItem("shop", S.shopId);
     await loadTeam();
+    await runRecurring();
     S.loading = false; render();
     loadLedger();
   }
@@ -1108,6 +1201,11 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "rnew") { S.R.form = { type: "expense", amount: "", category: "rent", wallet: "cash", account: "business", day: "1", note: "" }; S.R.err = ""; render(); }
+    else if (act === "rcancel") { S.R.form = null; S.R.err = ""; render(); }
+    else if (act === "rsave") saveRecurring();
+    else if (act === "rpause") toggleRecurring(v);
+    else if (act === "rdel") deleteRecurring(v);
     else if (act === "ask") askLedger();
     else if (act === "askmic") askMic();
     else if (act === "acctopen") { S.X.open = true; S.X.err = ""; render(); }
@@ -1161,6 +1259,7 @@
     if (el.dataset.dform) { S.D.form[el.dataset.dform] = el.value; return; }
     if (el.dataset.pay) { S.D.pay[el.dataset.pay] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.cash) { cashInput(el); return; }
+    if (el.dataset.rform) { S.R.form[el.dataset.rform] = el.value; return; }
     if (el.dataset.q !== undefined) { S.Q.q = el.value; return; }
     if (el.dataset.x) { S.X[el.dataset.x] = el.value; return; }
     if (el.dataset.edit) { S.E[el.dataset.edit] = el.value; return; }

@@ -193,5 +193,17 @@ Object.assign(I18N.en, {
   overBudget: "Over budget:", askTitle: "Ask your ledger", askHint: "For example: how much did I spend on rent this month?",
   askPh: "Type your question", ask: "Ask"
 });
+Object.assign(I18N.bn, {
+  recurring: "প্রতি মাসের এন্ট্রি", recurringHint: "ভাড়া বা বিল প্রতি মাসে নিজে থেকে যোগ হবে, পরের বার কেউ অ্যাপ খুললে",
+  addRecurring: "নতুন নিয়ম যোগ করুন", dayOfMonth: "মাসের কত তারিখে", monthlyOn: "প্রতি মাসের {n} তারিখ", nextOn: "পরের",
+  paused: "বন্ধ আছে", pause: "বন্ধ করুন", resume: "চালু করুন", dayNeeded: "১ থেকে ৩১ এর মধ্যে একটি তারিখ দিন",
+  saveRule: "নিয়ম সেভ করুন", noRecurring: "এখনও কোনো নিয়ম নেই"
+});
+Object.assign(I18N.en, {
+  recurring: "Recurring entries", recurringHint: "Rent and bills are added by themselves each month, the next time someone opens the app",
+  addRecurring: "Add recurring entry", dayOfMonth: "Day of the month", monthlyOn: "Monthly on day {n}", nextOn: "Next",
+  paused: "Paused", pause: "Pause", resume: "Resume", dayNeeded: "Enter a day between 1 and 31",
+  saveRule: "Save rule", noRecurring: "No recurring entries yet"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

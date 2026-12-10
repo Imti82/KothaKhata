@@ -242,3 +242,7 @@ a.btn { text-decoration: none; }
 .mic-sm { flex: none; width: 44px; height: 44px; border: 1px solid var(--line); background: var(--surface); }
 .mic-sm.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .mic-sm:disabled { opacity: .5; cursor: default; }
+
+/* Stage 11: stock */
+.badge { display: inline-block; padding: 0 8px; border-radius: 6px; background: var(--raised); color: var(--t2); font-size: 12px; line-height: 20px; vertical-align: middle; }
+.badge.low { color: var(--accent-ink); }

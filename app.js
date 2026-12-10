@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {} }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, view: "ledger", rows: [], busy: false, err: "" }, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -387,7 +387,7 @@
 
   function dash() {
     const L = S.led, st = stats(L.rows), td = stats(L.rows.filter((r) => r.txn_date === todayStr()));
-    return controls(false) + budgetBanner() + `
+    return controls(false) + budgetBanner() + lowStockBanner() + `
       <section class="card">
         <p class="muted">${t("net")}</p>
         <p class="figure num">${st.net < 0 ? "−" : ""}${money(Math.abs(st.net))}</p>
@@ -466,7 +466,8 @@
   }
 
   function ledgerView(shop) {
-    return controls(true) + (S.E ? editCard() : "") + `<section class="card paper span2" id="paper">${ledgerRows(shop)}</section>`;
+    if (S.led.view === "stock") return ledgerSeg() + stockView(shop);
+    return ledgerSeg() + controls(true) + (S.E ? editCard() : "") + `<section class="card paper span2" id="paper">${ledgerRows(shop)}</section>`;
   }
 
   async function saveEdit() {
@@ -919,14 +920,15 @@
     if (!S.shopId) return;
     const I = S.I, [cy, cm] = todayStr().split("-").map(Number);
     const from = new Date(Date.UTC(cy, cm - 12, 1)).toISOString().slice(0, 10);
-    const [b, tx, dd, cc] = await Promise.all([
+    const [b, tx, dd, cc, it] = await Promise.all([
       sb.from("budgets").select("category, monthly_limit").eq("shop_id", S.shopId),
       sb.from("transactions").select("type, category, amount, account, txn_date, note").eq("shop_id", S.shopId).gte("txn_date", from).limit(6000),
       sb.from("dues").select("contact_id, direction, amount, paid_amount, due_date").eq("shop_id", S.shopId).eq("status", "open").limit(500),
-      sb.from("contacts").select("id, name").eq("shop_id", S.shopId).limit(1000)
+      sb.from("contacts").select("id, name").eq("shop_id", S.shopId).limit(1000),
+      sb.from("items").select("name, quantity_on_hand, reorder_level").eq("shop_id", S.shopId).gt("reorder_level", 0).limit(500)
     ]);
     I.budgets = Object.fromEntries((b.data || []).map((x) => [x.category, Number(x.monthly_limit)]));
-    I.tx = tx.data || []; I.dues = dd.data || [];
+    I.tx = tx.data || []; I.dues = dd.data || []; I.items = it.data || [];
     I.names = Object.fromEntries((cc.data || []).map((c) => [c.id, c.name]));
     if (S.tab === "home") render();
   }
@@ -1147,6 +1149,131 @@
     await loadRecurring();
   }
 
+  /* ---------- stock (Stage 11) ---------- */
+  const ledgerSeg = () => `<div class="toolbar span2"><span class="seg" role="group"><button data-act="lview" data-v="ledger" aria-pressed="${S.led.view !== "stock"}">${t("ledger")}</button><button data-act="lview" data-v="stock" aria-pressed="${S.led.view === "stock"}">${t("stock")}</button></span></div>`;
+  const isLow = (i) => Number(i.reorder_level) > 0 && Number(i.quantity_on_hand) <= Number(i.reorder_level);
+
+  function lowStockBanner() {
+    const low = S.I.items.filter(isLow);
+    return low.length ? `<section class="card span2"><p class="neg"><b>${t("lowStock")}</b> ${low.map((i) => esc(i.name)).join(", ")}</p></section>` : "";
+  }
+
+  async function loadStock() {
+    if (!S.shopId) return;
+    const K = S.K;
+    K.busy = true; K.err = ""; render();
+    const { data, error } = await sb.from("items").select("id, name, unit, quantity_on_hand, reorder_level, cost_price, sale_price").eq("shop_id", S.shopId).order("name").limit(1000);
+    K.items = data || [];
+    if (error) K.err = error.message;
+    K.busy = false; render();
+  }
+
+  async function loadMoves(id) {
+    const { data } = await sb.from("stock_movements").select("change, reason, unit_price, created_at").eq("item_id", id).order("created_at", { ascending: false }).limit(10);
+    S.K.mv[id] = data || [];
+    render();
+  }
+
+  function stockView(shop) {
+    const K = S.K, canEdit = shop.role !== "viewer", isOwner = shop.role === "owner", f = K.form;
+    const lowN = K.items.filter(isLow).length;
+    const value = r2(K.items.reduce((a, i) => a + Number(i.quantity_on_hand) * Number(i.cost_price || 0), 0));
+    const summary = `<section class="card span2"><div class="split3">
+        <div><span class="muted">${t("stkItems")}</span><b class="num">${numFmt(K.items.length)}</b></div>
+        <div><span class="muted">${t("stkLowN")}</span><b class="num ${lowN ? "neg" : ""}">${numFmt(lowN)}</b></div>
+        <div><span class="muted">${t("stkValue")}</span><b class="num">${money(value)}</b></div></div>
+      ${canEdit && !f ? `<button class="btn primary" data-act="stkadd">${t("stkAdd")}</button>` : ""}
+      <p class="muted">${t("stkHint")}</p>${f ? "" : `<p class="msg" role="alert">${esc(K.err)}</p>`}</section>`;
+    const form = f ? `<section class="card span2"><h2>${f.id ? t("stkEdit") : t("stkAdd")}</h2>
+        <div class="grid2"><label>${t("stkName")}<input data-kform="name" maxlength="100" value="${esc(f.name)}"></label>
+          <label>${t("stkUnit")}<input data-kform="unit" list="unitList" maxlength="20" value="${esc(f.unit)}"></label></div>
+        <datalist id="unitList"><option value="pcs"><option value="kg"><option value="g"><option value="litre"><option value="box"><option value="dozen"><option value="metre"></datalist>
+        ${f.id ? "" : `<label>${t("stkOpening")}<input data-kform="opening" type="number" inputmode="decimal" min="0" step="any" value="${esc(f.opening)}"></label>`}
+        <label>${t("stkReorder")}<input data-kform="reorder" type="number" inputmode="decimal" min="0" step="any" value="${esc(f.reorder)}"></label>
+        <div class="grid2"><label>${t("stkCost")}<input data-kform="cost" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.cost)}"></label>
+          <label>${t("stkSale")}<input data-kform="sale" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(f.sale)}"></label></div>
+        <div class="btns"><button class="btn primary" data-act="stksave" ${K.busy ? "disabled" : ""}>${t("stkSave")}</button><button class="btn" data-act="stkcancel">${t("back")}</button></div>
+        <p class="msg" role="alert">${esc(K.err)}</p></section>` : "";
+    const list = `<section class="card span2"><h2>${t("stkProducts")}</h2>${K.items.length ? K.items.map((i) => {
+      const open = K.open[i.id], out = Number(i.quantity_on_hand) <= 0;
+      return `<div class="person"><button class="prow" data-act="stkitem" data-v="${i.id}" aria-expanded="${!!open}">
+          <span><b>${esc(i.name)}</b>${isLow(i) ? ` <span class="badge low">${out ? t("stkOutOf") : t("stkLow")}</span>` : ""}<br><span class="muted num">${i.sale_price != null ? t("stkSale") + " " + money(i.sale_price) : ""}</span></span>
+          <span class="num">${numFmt(i.quantity_on_hand)} ${esc(i.unit)}</span>${ic(open ? "up" : "down")}</button>
+        ${open ? stockDetail(i, canEdit, isOwner) : ""}</div>`;
+    }).join("") : `<p class="muted">${K.busy ? t("loading") : t("stkNone")}</p>`}</section>`;
+    return summary + form + list;
+  }
+
+  function stockDetail(i, canEdit, isOwner) {
+    const K = S.K, m = K.move && K.move.id === i.id ? K.move : null, hist = K.mv[i.id] || [];
+    const actions = canEdit && !m ? `<div class="btns"><button class="btn sm" data-act="stkmove" data-v="${i.id}" data-k="in">${t("stkIn")}</button><button class="btn sm" data-act="stkmove" data-v="${i.id}" data-k="out">${t("stkOut")}</button><button class="btn sm" data-act="stkmove" data-v="${i.id}" data-k="adjust">${t("stkAdjust")}</button></div>
+        <div class="btns"><button class="btn sm" data-act="stkedit" data-v="${i.id}">${t("stkEdit")}</button>${isOwner ? `<button class="icon-btn sm" data-act="stkdel" data-v="${i.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</div>` : "";
+    const form = m ? `<div class="payform">
+        <label>${m.kind === "adjust" ? t("stkCounted") : t("qty")}<input data-kmove="qty" type="number" inputmode="decimal" min="0" step="any" value="${esc(m.qty)}"></label>
+        ${m.kind === "adjust" ? "" : `<div class="grid2"><label>${t("unitPrice")}<input data-kmove="price" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(m.price)}"></label>
+          <label>${t("wallet")}<select data-kmove="wallet">${WALLETS.map((w) => `<option value="${w}" ${m.wallet === w ? "selected" : ""}>${t("wl_" + w)}</option>`).join("")}</select></label></div>
+          <label class="check"><input type="checkbox" data-kmove="ledger" ${m.ledger ? "checked" : ""}>${t("alsoLedger")}</label>`}
+        <div class="btns"><button class="btn primary sm" data-act="stkmovesave" ${K.busy ? "disabled" : ""}>${t("stkSaveMove")}</button><button class="btn sm" data-act="stkmovecancel">${t("back")}</button></div>
+        <p class="msg" role="alert">${esc(K.err)}</p></div>` : "";
+    return `<div class="due"><div class="drow"><span class="muted num">${t("stkReorder")}: ${numFmt(i.reorder_level || 0)} · ${t("stkCost")}: ${i.cost_price != null ? money(i.cost_price) : "—"}</span></div>${actions}${form}
+      ${hist.length ? `<h3 class="sub">${t("stkHistory")}</h3>${hist.map((h) => `<div class="drow"><span class="muted num">${fmtDate(h.created_at.slice(0, 10))} · ${t("r_" + h.reason)}</span><b class="num">${Number(h.change) > 0 ? "+" : ""}${numFmt(h.change)}</b></div>`).join("")}` : ""}</div>`;
+  }
+
+  async function saveItem() {
+    const K = S.K, f = K.form, name = String(f.name || "").trim();
+    if (!name) { K.err = t("stkNameNeeded"); return render(); }
+    const row = { name, unit: String(f.unit || "pcs").trim() || "pcs", reorder_level: Number(f.reorder) || 0, cost_price: f.cost === "" ? null : Number(f.cost), sale_price: f.sale === "" ? null : Number(f.sale) };
+    K.busy = true; K.err = ""; render();
+    try {
+      if (f.id) {
+        const { error } = await sb.from("items").update(row).eq("id", f.id);
+        if (error) throw error;
+      } else {
+        const { data, error } = await sb.from("items").insert({ shop_id: S.shopId, ...row }).select("id").single();
+        if (error) throw error;
+        const opening = Number(f.opening);
+        if (opening > 0) {
+          const { error: e2 } = await sb.from("stock_movements").insert({ shop_id: S.shopId, item_id: data.id, change: opening, reason: "adjustment", note: t("stkOpeningNote") });
+          if (e2) throw e2;
+        }
+      }
+      K.form = null;
+      await loadStock();
+    } catch (e) { K.err = e.code === "23505" ? t("stkExists") : (e.message || String(e)); }
+    K.busy = false; render();
+  }
+
+  async function saveMove() {
+    const K = S.K, m = K.move, it = K.items.find((x) => x.id === m.id), onHand = Number(it.quantity_on_hand), qty = Number(m.qty);
+    if (m.kind === "adjust" ? !(qty >= 0 && m.qty !== "") : !(qty > 0)) { K.err = t("stkQtyNeeded"); return render(); }
+    const change = m.kind === "in" ? qty : m.kind === "out" ? -qty : r2(qty - onHand);
+    if (change === 0) { K.err = t("stkNoChange"); return render(); }
+    if (m.kind === "out" && qty > onHand && !confirm(t("stkNeg"))) return;
+    const price = Number(m.price) || 0;
+    K.busy = true; K.err = ""; render();
+    try {
+      let txId = null;
+      if (m.kind !== "adjust" && m.ledger && price > 0) {
+        const inn = m.kind === "in";
+        const { data, error } = await sb.from("transactions").insert({ shop_id: S.shopId, type: inn ? "expense" : "income", category: inn ? "inventory" : "sales", amount: r2(qty * price), wallet: m.wallet, account: "business", note: `${inn ? t("stkBought") : t("stkSold")} ${it.name} × ${numFmt(qty)}`, source: "manual" }).select("id").single();
+        if (error) throw error;
+        txId = data.id;
+      }
+      const { error } = await sb.from("stock_movements").insert({ shop_id: S.shopId, item_id: it.id, transaction_id: txId, change, reason: m.kind === "in" ? "purchase" : m.kind === "out" ? "sale" : "adjustment", unit_price: price > 0 ? price : null });
+      if (error) throw error;
+      K.move = null;
+      await loadStock(); loadMoves(it.id); loadLedger();
+    } catch (e) { K.err = e.message || String(e); }
+    K.busy = false; render();
+  }
+
+  async function deleteItem(id) {
+    if (!confirm(t("delAsk"))) return;
+    const { error } = await sb.from("items").delete().eq("id", id);
+    if (error) S.K.err = error.message;
+    await loadStock();
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -1192,7 +1319,7 @@
     else if (act === "theme") {
       setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
       render();
-    } else if (act === "tab") { S.tab = v; if (v === "home") S.led.all = false; render(); if (v === "home" || v === "ledger") loadLedger(); else if (v === "team") { loadTeam().then(render); loadTeamData(); } else if (v === "cash") loadCash(); else if (v === "dues") loadDues(); }
+    } else if (act === "tab") { S.tab = v; if (v === "home") S.led.all = false; render(); if (v === "home" || v === "ledger") { loadLedger(); if (v === "ledger" && S.led.view === "stock") loadStock(); } else if (v === "team") { loadTeam().then(render); loadTeamData(); } else if (v === "cash") loadCash(); else if (v === "dues") loadDues(); }
     else if (act === "acct") { S.led.acct = v; render(); }
     else if (act === "mshift") shiftMonth(+v);
     else if (act === "rmmember") removeMember(v);
@@ -1201,6 +1328,16 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "lview") { S.led.view = v; S.K.err = ""; render(); if (v === "stock") loadStock(); }
+    else if (act === "stkadd") { S.K.form = { id: null, name: "", unit: "pcs", opening: "", reorder: "", cost: "", sale: "" }; S.K.err = ""; render(); }
+    else if (act === "stkcancel") { S.K.form = null; S.K.err = ""; render(); }
+    else if (act === "stksave") saveItem();
+    else if (act === "stkitem") { S.K.open[v] = !S.K.open[v]; S.K.move = null; render(); if (S.K.open[v]) loadMoves(v); }
+    else if (act === "stkedit") { const i = S.K.items.find((x) => x.id === v); S.K.form = { id: i.id, name: i.name, unit: i.unit, opening: "", reorder: String(i.reorder_level || ""), cost: i.cost_price == null ? "" : String(i.cost_price), sale: i.sale_price == null ? "" : String(i.sale_price) }; S.K.err = ""; render(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    else if (act === "stkdel") deleteItem(v);
+    else if (act === "stkmove") { const i = S.K.items.find((x) => x.id === v), kind = a.dataset.k; S.K.move = { id: v, kind, qty: kind === "adjust" ? String(i.quantity_on_hand) : "", price: kind === "in" ? String(i.cost_price ?? "") : kind === "out" ? String(i.sale_price ?? "") : "", wallet: "cash", ledger: true }; S.K.err = ""; render(); }
+    else if (act === "stkmovecancel") { S.K.move = null; S.K.err = ""; render(); }
+    else if (act === "stkmovesave") saveMove();
     else if (act === "rnew") { S.R.form = { type: "expense", amount: "", category: "rent", wallet: "cash", account: "business", day: "1", note: "" }; S.R.err = ""; render(); }
     else if (act === "rcancel") { S.R.form = null; S.R.err = ""; render(); }
     else if (act === "rsave") saveRecurring();
@@ -1259,6 +1396,8 @@
     if (el.dataset.dform) { S.D.form[el.dataset.dform] = el.value; return; }
     if (el.dataset.pay) { S.D.pay[el.dataset.pay] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.cash) { cashInput(el); return; }
+    if (el.dataset.kform) { S.K.form[el.dataset.kform] = el.value; return; }
+    if (el.dataset.kmove) { S.K.move[el.dataset.kmove] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.rform) { S.R.form[el.dataset.rform] = el.value; return; }
     if (el.dataset.q !== undefined) { S.Q.q = el.value; return; }
     if (el.dataset.x) { S.X[el.dataset.x] = el.value; return; }

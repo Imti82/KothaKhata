@@ -205,5 +205,27 @@ Object.assign(I18N.en, {
   paused: "Paused", pause: "Pause", resume: "Resume", dayNeeded: "Enter a day between 1 and 31",
   saveRule: "Save rule", noRecurring: "No recurring entries yet"
 });
+Object.assign(I18N.bn, {
+  stock: "স্টক", stkItems: "পণ্য", stkLowN: "কম স্টক", stkValue: "স্টকের মূল্য", stkProducts: "পণ্যের তালিকা",
+  stkAdd: "নতুন পণ্য", stkEdit: "পণ্য সম্পাদনা", stkName: "পণ্যের নাম", stkUnit: "একক", stkOpening: "শুরুর পরিমাণ",
+  stkReorder: "এর নিচে নামলে সতর্ক করুন", stkCost: "কেনা দাম", stkSale: "বিক্রির দাম", stkSave: "পণ্য সেভ করুন",
+  stkIn: "স্টক যোগ", stkOut: "স্টক বিক্রি", stkAdjust: "গণনা মেলান", stkCounted: "গুনে পাওয়া পরিমাণ", stkSaveMove: "সেভ করুন",
+  stkLow: "কম", stkOutOf: "শেষ", stkHistory: "সাম্প্রতিক নড়াচড়া", stkNone: "এখনও কোনো পণ্য নেই",
+  stkHint: "পণ্য কিনলে বা বিক্রি করলে স্টক নিজে থেকে বাড়ে-কমে", stkNeg: "স্টকের চেয়ে বেশি বিক্রি হচ্ছে, তবুও সেভ করবেন?",
+  stkExists: "এই নামের পণ্য আগেই আছে", stkNameNeeded: "পণ্যের নাম দিন", stkQtyNeeded: "সঠিক পরিমাণ দিন", stkNoChange: "পরিমাণে কোনো পরিবর্তন নেই",
+  stkBought: "কেনা:", stkSold: "বিক্রি:", stkOpeningNote: "শুরুর স্টক", lowStock: "কম স্টক:",
+  r_purchase: "ক্রয়", r_sale: "বিক্রি", r_adjustment: "গণনা", r_return: "ফেরত"
+});
+Object.assign(I18N.en, {
+  stock: "Stock", stkItems: "Products", stkLowN: "Low stock", stkValue: "Stock value", stkProducts: "Products",
+  stkAdd: "Add product", stkEdit: "Edit product", stkName: "Product name", stkUnit: "Unit", stkOpening: "Opening quantity",
+  stkReorder: "Warn me at or below", stkCost: "Cost price", stkSale: "Sale price", stkSave: "Save product",
+  stkIn: "Stock in", stkOut: "Stock out", stkAdjust: "Adjust count", stkCounted: "Counted quantity", stkSaveMove: "Save",
+  stkLow: "Low", stkOutOf: "Out", stkHistory: "Recent movements", stkNone: "No products yet",
+  stkHint: "Stock goes up and down as you record purchases and sales", stkNeg: "This is more than you have in stock, save anyway?",
+  stkExists: "A product with this name already exists", stkNameNeeded: "Enter the product name", stkQtyNeeded: "Enter a valid quantity", stkNoChange: "The quantity hasn't changed",
+  stkBought: "Bought", stkSold: "Sold", stkOpeningNote: "Opening stock", lowStock: "Low stock:",
+  r_purchase: "Purchase", r_sale: "Sale", r_adjustment: "Count", r_return: "Return"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

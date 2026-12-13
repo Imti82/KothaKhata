@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, view: "ledger", rows: [], busy: false, err: "" }, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -54,6 +54,7 @@
     chat: '<path d="M21 12a8 8 0 01-11.6 7.1L3 21l1.9-6.2A8 8 0 1121 12z"/>',
     pause: '<path d="M8 5v14M16 5v14"/>',
     play: '<path d="M7 4l13 8-13 8z"/>',
+    stock: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>',
     cash: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
     team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
@@ -131,7 +132,7 @@
   function mainView() {
     const shop = curShop();
     const isOwner = shop.role === "owner";
-    const nav = ["home", "add", "ledger", "dues", "cash", "team"].map((k) => `
+    const nav = ["home", "add", "ledger", "dues", "stock", "cash", "team"].map((k) => `
       <button data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>
         ${ic(k)}<span>${t(k)}</span>
       </button>`).join("");
@@ -151,6 +152,8 @@
       body = cashView(shop);
     } else if (S.tab === "dues") {
       body = duesView(shop);
+    } else if (S.tab === "stock") {
+      body = stockView(shop);
     } else {
       body = teamView(shop);
     }
@@ -466,8 +469,7 @@
   }
 
   function ledgerView(shop) {
-    if (S.led.view === "stock") return ledgerSeg() + stockView(shop);
-    return ledgerSeg() + controls(true) + (S.E ? editCard() : "") + `<section class="card paper span2" id="paper">${ledgerRows(shop)}</section>`;
+    return controls(true) + (S.E ? editCard() : "") + `<section class="card paper span2" id="paper">${ledgerRows(shop)}</section>`;
   }
 
   async function saveEdit() {
@@ -1150,7 +1152,6 @@
   }
 
   /* ---------- stock (Stage 11) ---------- */
-  const ledgerSeg = () => `<div class="toolbar span2"><span class="seg" role="group"><button data-act="lview" data-v="ledger" aria-pressed="${S.led.view !== "stock"}">${t("ledger")}</button><button data-act="lview" data-v="stock" aria-pressed="${S.led.view === "stock"}">${t("stock")}</button></span></div>`;
   const isLow = (i) => Number(i.reorder_level) > 0 && Number(i.quantity_on_hand) <= Number(i.reorder_level);
 
   function lowStockBanner() {
@@ -1319,7 +1320,7 @@
     else if (act === "theme") {
       setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
       render();
-    } else if (act === "tab") { S.tab = v; if (v === "home") S.led.all = false; render(); if (v === "home" || v === "ledger") { loadLedger(); if (v === "ledger" && S.led.view === "stock") loadStock(); } else if (v === "team") { loadTeam().then(render); loadTeamData(); } else if (v === "cash") loadCash(); else if (v === "dues") loadDues(); }
+    } else if (act === "tab") { S.tab = v; if (v === "home") S.led.all = false; render(); if (v === "home" || v === "ledger") loadLedger(); else if (v === "stock") loadStock(); else if (v === "team") { loadTeam().then(render); loadTeamData(); } else if (v === "cash") loadCash(); else if (v === "dues") loadDues(); }
     else if (act === "acct") { S.led.acct = v; render(); }
     else if (act === "mshift") shiftMonth(+v);
     else if (act === "rmmember") removeMember(v);
@@ -1328,7 +1329,6 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
-    else if (act === "lview") { S.led.view = v; S.K.err = ""; render(); if (v === "stock") loadStock(); }
     else if (act === "stkadd") { S.K.form = { id: null, name: "", unit: "pcs", opening: "", reorder: "", cost: "", sale: "" }; S.K.err = ""; render(); }
     else if (act === "stkcancel") { S.K.form = null; S.K.err = ""; render(); }
     else if (act === "stksave") saveItem();
@@ -1389,6 +1389,7 @@
     await loadTeam(); render(); loadLedger();
     if (S.tab === "cash") loadCash();
     if (S.tab === "dues") loadDues();
+    if (S.tab === "stock") loadStock();
   });
 
   app.addEventListener("input", (e) => {

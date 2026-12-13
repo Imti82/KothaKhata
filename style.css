@@ -134,7 +134,7 @@ input:hover, select:hover, textarea:hover { border-color: var(--t3); }
 
 /* navigation: bottom tabs on phones */
 .nav {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(6, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(7, 1fr);
   background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .nav button {
@@ -221,7 +221,7 @@ label.crow { font-size: 16px; font-weight: 400; color: var(--t1); }
 .payform { display: grid; gap: 8px; }
 label.check { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; color: var(--t1); }
 .check input { width: auto; min-height: 0; }
-@media (min-width: 1024px) { .wrap.dues { max-width: 720px; } }
+@media (min-width: 1024px) { .wrap.dues, .wrap.stock { max-width: 720px; } }
 
 /* Batch 1: search, edit, reminder */
 a.btn { text-decoration: none; }

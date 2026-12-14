@@ -227,5 +227,19 @@ Object.assign(I18N.en, {
   stkBought: "Bought", stkSold: "Sold", stkOpeningNote: "Opening stock", lowStock: "Low stock:",
   r_purchase: "Purchase", r_sale: "Sale", r_adjustment: "Count", r_return: "Return"
 });
+Object.assign(I18N.bn, {
+  exportCsv: "CSV ডাউনলোড", report: "মাসিক রিপোর্ট", generated: "তৈরি হয়েছে", addedBy: "যোগ করেছেন",
+  yourData: "আপনার তথ্য", exportAll: "সব তথ্য ডাউনলোড (JSON)", exportEntries: "সব এন্ট্রি (CSV)", exporting: "তৈরি হচ্ছে…",
+  deleteShop: "দোকান মুছুন", deleteShopWarn: "দোকান ও তার সব তথ্য, এন্ট্রি, বাকি ও স্টকসহ স্থায়ীভাবে মুছে যাবে, ফেরানো যাবে না",
+  typeShop: "নিশ্চিত করতে দোকানের নাম লিখুন", nameMismatch: "নাম মেলেনি",
+  installApp: "অ্যাপ ইনস্টল করুন", installHint: "ক্রোমের মেনু খুলে “হোম স্ক্রিনে যোগ করুন” বেছে নিন"
+});
+Object.assign(I18N.en, {
+  exportCsv: "Export CSV", report: "Monthly report", generated: "Generated", addedBy: "Added by",
+  yourData: "Your data", exportAll: "Download everything (JSON)", exportEntries: "All entries (CSV)", exporting: "Preparing…",
+  deleteShop: "Delete this shop", deleteShopWarn: "The shop and everything in it, entries, dues and stock, will be deleted permanently",
+  typeShop: "Type the shop name to confirm", nameMismatch: "The name doesn't match",
+  installApp: "Install app", installHint: "In Chrome, open the menu and choose Add to Home screen"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

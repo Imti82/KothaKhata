@@ -246,3 +246,12 @@ a.btn { text-decoration: none; }
 /* Stage 11: stock */
 .badge { display: inline-block; padding: 0 8px; border-radius: 6px; background: var(--raised); color: var(--t2); font-size: 12px; line-height: 20px; vertical-align: middle; }
 .badge.low { color: var(--accent-ink); }
+
+/* Stage 12: report printing */
+@media print {
+  :root, :root[data-theme="dark"] { --bg: #fff; --surface: #fff; --raised: #f2f2f2; --line: #ddd; --t1: #000; --t2: #222; --t3: #555; --accent-ink: #a31f18; --pos: #1f6b4f; color-scheme: light; }
+  .bar, .nav, .no-print, .toolbar { display: none !important; }
+  body { padding: 0; background: #fff; }
+  .wrap, .wrap.app { max-width: none; margin: 0 !important; padding: 0; }
+  .card { border: 0; padding: 0; }
+}

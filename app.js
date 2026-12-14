@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, Z: { open: false, name: "", busy: false, err: "" }, report: false, installEvt: null, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -55,6 +55,7 @@
     pause: '<path d="M8 5v14M16 5v14"/>',
     play: '<path d="M7 4l13 8-13 8z"/>',
     stock: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>',
+    download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
     cash: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
     team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
@@ -132,6 +133,7 @@
   function mainView() {
     const shop = curShop();
     const isOwner = shop.role === "owner";
+    if (S.report) return shell(`<main class="wrap app report">${reportView(shop)}</main>`);
     const nav = ["home", "add", "ledger", "dues", "stock", "cash", "team"].map((k) => `
       <button data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>
         ${ic(k)}<span>${t(k)}</span>
@@ -383,6 +385,7 @@
       <span class="seg" role="group" aria-label="${t("account")}">${seg("business")}${seg("personal")}${seg("all")}</span>
       ${full ? `<input type="search" data-led="q" value="${esc(L.q || "")}" placeholder="${esc(t("searchPh"))}" aria-label="${t("search")}">
         <label class="check"><input type="checkbox" data-led="all" ${L.all ? "checked" : ""}>${t("allMonths")}</label>
+        <button class="btn sm" data-act="csv">${ic("download", 16)}<span>${t("exportCsv")}</span></button>${L.all ? "" : `<button class="btn sm" data-act="report">${ic("print", 16)}<span>${t("report")}</span></button>`}
         <select data-led="type" aria-label="${t("typeLbl")}" style="width:auto">${opt("all", t("typeLbl") + ": " + t("all"), L.type)}${opt("income", t("ty_income"), L.type)}${opt("expense", t("ty_expense"), L.type)}</select>
         <select data-led="cat" aria-label="${t("catLbl")}" style="width:auto">${opt("all", t("catLbl") + ": " + t("all"), L.cat)}${CATS.map((c) => opt(c, t("cat_" + c), L.cat)).join("")}</select>` : ""}
     </div>`;
@@ -434,10 +437,7 @@
   function ledgerRows(shop) {
     const L = S.led, isOwner = shop.role === "owner", canWrite = shop.role !== "viewer";
     const nm = Object.fromEntries(S.team.map((m) => [m.user_id, m.name]));
-    const q = (L.q || "").trim().toLowerCase();
-    const rows = L.rows.filter((r) => (L.acct === "all" || r.account === L.acct) &&
-      (L.type === "all" || r.type === L.type) && (L.cat === "all" || r.category === L.cat) &&
-      (!q || [r.note, r.category, t("cat_" + r.category), t("wl_" + r.wallet), nm[r.created_by], String(r.amount)].some((x) => String(x || "").toLowerCase().includes(q))));
+    const rows = ledgerFiltered();
     let tin = 0, tout = 0;
     for (const r of rows) {
       if (r.category === "transfer") continue;
@@ -567,7 +567,7 @@
         return `<div class="log"><span class="muted num">${fmtTime(l.created_at)}</span><span><b>${who}</b> ${lang === "bn" ? `${what} ${verb}` : `${verb} ${what}`}<br><span class="muted num">${esc(logDetail(l))}</span></span></div>`;
       }).join("") : `<p class="muted">${T.busy ? t("loading") : t("noActivity")}</p>`}</section>
       <p class="msg span2" role="alert">${esc(T.err)}</p>`;
-    return html + accountCard();
+    return html + dataCard() + accountCard();
   }
 
   async function loadTeamData() {
@@ -886,7 +886,7 @@
   function accountCard() {
     const X = S.X, email = (S.user && S.user.email) || "";
     const owned = S.shops.filter((x) => x.role === "owner").map((x) => x.name);
-    if (!X.open) return `<section class="card span2"><h2>${t("account")}</h2><p class="muted">${esc(email)}</p><button class="btn" data-act="acctopen">${t("deleteAcct")}</button></section>`;
+    if (!X.open) return `<section class="card span2"><h2>${t("account")}</h2><p class="muted">${esc(email)}</p><div class="btns">${S.installEvt ? `<button class="btn" data-act="install">${t("installApp")}</button>` : ""}<button class="btn" data-act="acctopen">${t("deleteAcct")}</button></div>${S.installEvt ? "" : `<p class="muted">${t("installHint")}</p>`}</section>`;
     return `<section class="card span2"><h2>${t("deleteAcct")}</h2>
       <p>${t("deleteWarn")}</p>
       ${owned.length ? `<p class="neg"><b>${t("ownedWarn")}</b> ${esc(owned.join(", "))}</p>` : `<p class="muted">${t("staffWarn")}</p>`}
@@ -924,7 +924,7 @@
     const from = new Date(Date.UTC(cy, cm - 12, 1)).toISOString().slice(0, 10);
     const [b, tx, dd, cc, it] = await Promise.all([
       sb.from("budgets").select("category, monthly_limit").eq("shop_id", S.shopId),
-      sb.from("transactions").select("type, category, amount, account, txn_date, note").eq("shop_id", S.shopId).gte("txn_date", from).limit(6000),
+      pageAll((a, z) => sb.from("transactions").select("type, category, amount, account, txn_date, note").eq("shop_id", S.shopId).gte("txn_date", from).order("txn_date").order("id").range(a, z)),
       sb.from("dues").select("contact_id, direction, amount, paid_amount, due_date").eq("shop_id", S.shopId).eq("status", "open").limit(500),
       sb.from("contacts").select("id, name").eq("shop_id", S.shopId).limit(1000),
       sb.from("items").select("name, quantity_on_hand, reorder_level").eq("shop_id", S.shopId).gt("reorder_level", 0).limit(500)
@@ -1275,6 +1275,122 @@
     await loadStock();
   }
 
+  /* ---------- export, report, your data (Stage 12) ---------- */
+  async function pageAll(make) {   // the API returns at most 1000 rows per request, so read in pages
+    let all = [], from = 0;
+    for (;;) {
+      const { data, error } = await make(from, from + 999);
+      if (error) return { data: all, error };
+      all = all.concat(data || []);
+      if (!data || data.length < 1000) return { data: all, error: null };
+      from += 1000;
+    }
+  }
+  const fetchAll = async (tb) => {
+    const r = await pageAll((a, z) => sb.from(tb).select("*").eq("shop_id", S.shopId).order("id").range(a, z));
+    if (r.error) throw r.error;
+    return r.data;
+  };
+
+  function download(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  const csvCell = (v) => {
+    let x = String(v ?? "");
+    if (/^[=+@]/.test(x) || /^-[^0-9.]/.test(x)) x = "'" + x;   // stops spreadsheet formulas from running
+    return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x;
+  };
+  const toCsv = (head, rows) => "\ufeff" + [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");   // BOM keeps Bangla correct in Excel
+  const entryRow = (r, nm) => [r.txn_date, t("ty_" + r.type), t("cat_" + r.category), r.amount, t("wl_" + r.wallet), t("ac_" + r.account), r.note || "", nm[r.created_by] || ""];
+  const entryHead = () => [t("colDate"), t("typeLbl"), t("catLbl"), t("amount"), t("wallet"), t("account"), t("note"), t("addedBy")];
+  const teamNames = () => Object.fromEntries(S.team.map((m) => [m.user_id, m.name]));
+
+  function ledgerFiltered() {
+    const L = S.led, q = (L.q || "").trim().toLowerCase(), nm = teamNames();
+    return L.rows.filter((r) => (L.acct === "all" || r.account === L.acct) &&
+      (L.type === "all" || r.type === L.type) && (L.cat === "all" || r.category === L.cat) &&
+      (!q || [r.note, r.category, t("cat_" + r.category), t("wl_" + r.wallet), nm[r.created_by], String(r.amount)].some((x) => String(x || "").toLowerCase().includes(q))));
+  }
+
+  function exportCsv() {
+    const nm = teamNames();
+    download(`kothakhata-${S.led.all ? "all" : S.led.month}.csv`, toCsv(entryHead(), ledgerFiltered().map((r) => entryRow(r, nm))), "text/csv;charset=utf-8");
+  }
+
+  function reportView(shop) {
+    const L = S.led, st = stats(L.rows), rows = L.rows.filter((r) => L.acct === "all" || r.account === L.acct);
+    const pct = (v) => new Intl.NumberFormat(loc(), { style: "percent", maximumFractionDigits: 0 }).format(st.out ? v / st.out : 0);
+    return `<section class="card"><div class="row"><h2>${esc(shop.name)}</h2><span class="num muted">${monthLabel()} · ${t(L.acct === "all" ? "all" : "ac_" + L.acct)}</span></div>
+      <div class="split3"><div><span class="muted">${t("inflow")}</span><b class="num pos">${money(st.inc)}</b></div>
+        <div><span class="muted">${t("outflow")}</span><b class="num">${money(st.out)}</b></div>
+        <div><span class="muted">${t("net")}</span><b class="num ${st.net < 0 ? "neg" : ""}">${st.net < 0 ? "−" : ""}${money(Math.abs(st.net))}</b></div></div>
+      <h3 class="sub">${t("byCat")}</h3>
+      ${st.cats.length ? st.cats.map(([c, v]) => `<div class="row"><span>${t("cat_" + c)}</span><span class="num">${money(v)} <span class="muted">${pct(v)}</span></span></div>`).join("") : `<p class="muted">${t("noData")}</p>`}
+      <h3 class="sub">${t("ledger")}</h3>
+      <div class="tx head"><span>${t("colDate")}</span><span>${t("colNote")}</span><span class="a">${t("colIn")}</span><span class="a">${t("colOut")}</span></div>
+      ${rows.map((r) => `<div class="tx"><span class="d num">${fmtDate(r.txn_date)}</span>
+        <div class="n"><span>${esc(r.note || t("cat_" + r.category))}</span><span class="muted">${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}</span></div>
+        <span class="a num">${r.type === "income" ? numFmt(r.amount) : ""}</span><span class="a num">${r.type === "expense" ? numFmt(r.amount) : ""}</span></div>`).join("")}
+      <p class="muted">${t("generated")}: ${fmtDate(todayStr())} · KothaKhata</p>
+      <div class="btns no-print"><button class="btn primary" data-act="print">${ic("print")}<span>${t("printPdf")}</span></button><button class="btn" data-act="reportclose">${t("back")}</button></div></section>`;
+  }
+
+  function dataCard() {
+    const Z = S.Z, shop = curShop();
+    return `<section class="card span2"><h2>${t("yourData")}</h2>
+      <div class="btns"><button class="btn" data-act="exportall" ${Z.busy ? "disabled" : ""}>${ic("download", 16)}<span>${Z.busy ? t("exporting") : t("exportAll")}</span></button>
+        <button class="btn" data-act="exportentries" ${Z.busy ? "disabled" : ""}>${ic("download", 16)}<span>${t("exportEntries")}</span></button></div>
+      ${Z.open ? `<p class="neg"><b>${t("deleteShopWarn")}</b></p>
+        <label>${t("typeShop")}<input data-z="name" value="${esc(Z.name)}" autocomplete="off" placeholder="${esc(shop.name)}"></label>
+        <div class="btns"><button class="btn primary" data-act="zdelete" ${Z.busy ? "disabled" : ""}>${t("deleteForever")}</button><button class="btn" data-act="zcancel">${t("back")}</button></div>`
+        : `<button class="btn" data-act="zopen">${t("deleteShop")}</button>`}
+      <p class="msg" role="alert">${esc(Z.err)}</p></section>`;
+  }
+
+  async function exportAll() {
+    const Z = S.Z;
+    Z.busy = true; Z.err = ""; render();
+    try {
+      const out = { app: "KothaKhata", exported_at: new Date().toISOString(), shop: { name: curShop().name } };
+      for (const tb of ["transactions", "dues", "contacts", "cash_closings", "items", "stock_movements", "budgets", "recurring_entries"]) out[tb] = await fetchAll(tb);
+      download(`kothakhata-backup-${todayStr()}.json`, JSON.stringify(out, null, 2), "application/json");
+    } catch (e) { Z.err = e.message || String(e); }
+    Z.busy = false; render();
+  }
+
+  async function exportEntries() {
+    const Z = S.Z;
+    Z.busy = true; Z.err = ""; render();
+    try {
+      const rows = (await fetchAll("transactions")).sort((a, b) => b.txn_date.localeCompare(a.txn_date)), nm = teamNames();
+      download(`kothakhata-all-entries-${todayStr()}.csv`, toCsv(entryHead(), rows.map((r) => entryRow(r, nm))), "text/csv;charset=utf-8");
+    } catch (e) { Z.err = e.message || String(e); }
+    Z.busy = false; render();
+  }
+
+  async function deleteShop() {
+    const Z = S.Z, shop = curShop();
+    if (Z.name.trim() !== shop.name.trim()) { Z.err = t("nameMismatch"); return render(); }
+    Z.busy = true; Z.err = ""; render();
+    try {
+      try {   // receipt photos live in storage and are not removed by the database cascade
+        const { data: files } = await sb.storage.from("receipts").list(S.shopId, { limit: 1000 });
+        if (files && files.length) await sb.storage.from("receipts").remove(files.map((f) => `${S.shopId}/${f.name}`));
+      } catch (_) { /* nothing to clean up */ }
+      const { error } = await sb.from("shops").delete().eq("id", S.shopId);
+      if (error) throw error;
+      S.Z = { open: false, name: "", busy: false, err: "" };
+      S.shopId = null; S.tab = "home"; localStorage.removeItem("shop");
+      await load();
+      return;
+    } catch (e) { Z.err = e.message || String(e); }
+    Z.busy = false; render();
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -1329,6 +1445,16 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "csv") exportCsv();
+    else if (act === "report") { S.report = true; render(); window.scrollTo({ top: 0 }); }
+    else if (act === "reportclose") { S.report = false; render(); }
+    else if (act === "print") window.print();
+    else if (act === "exportall") exportAll();
+    else if (act === "exportentries") exportEntries();
+    else if (act === "zopen") { S.Z.open = true; S.Z.err = ""; render(); }
+    else if (act === "zcancel") { S.Z = { open: false, name: "", busy: false, err: "" }; render(); }
+    else if (act === "zdelete") deleteShop();
+    else if (act === "install") { const ev = S.installEvt; S.installEvt = null; render(); if (ev) ev.prompt(); }
     else if (act === "stkadd") { S.K.form = { id: null, name: "", unit: "pcs", opening: "", reorder: "", cost: "", sale: "" }; S.K.err = ""; render(); }
     else if (act === "stkcancel") { S.K.form = null; S.K.err = ""; render(); }
     else if (act === "stksave") saveItem();
@@ -1397,6 +1523,7 @@
     if (el.dataset.dform) { S.D.form[el.dataset.dform] = el.value; return; }
     if (el.dataset.pay) { S.D.pay[el.dataset.pay] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.cash) { cashInput(el); return; }
+    if (el.dataset.z) { S.Z[el.dataset.z] = el.value; return; }
     if (el.dataset.kform) { S.K.form[el.dataset.kform] = el.value; return; }
     if (el.dataset.kmove) { S.K.move[el.dataset.kmove] = el.type === "checkbox" ? el.checked : el.value; return; }
     if (el.dataset.rform) { S.R.form[el.dataset.rform] = el.value; return; }
@@ -1450,5 +1577,9 @@
       }, 0);
     });
   }
+  // installable app: keep the browser's install offer, and register the service worker
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); S.installEvt = e; render(); });
+  window.addEventListener("appinstalled", () => { S.installEvt = null; render(); });
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   render();
 })();

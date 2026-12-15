@@ -255,3 +255,6 @@ a.btn { text-decoration: none; }
   .wrap, .wrap.app { max-width: none; margin: 0 !important; padding: 0; }
   .card { border: 0; padding: 0; }
 }
+
+/* Stage 13: receipts */
+.rcpt { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; }

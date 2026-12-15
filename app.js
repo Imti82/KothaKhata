@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, Z: { open: false, name: "", busy: false, err: "" }, report: false, installEvt: null, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, rcpt: null, Z: { open: false, name: "", busy: false, err: "" }, report: false, installEvt: null, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -56,6 +56,8 @@
     play: '<path d="M7 4l13 8-13 8z"/>',
     stock: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8zM3 8l9 5 9-5M12 13v8"/>',
     download: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+    camera: '<path d="M3 8a2 2 0 012-2h2l2-2h6l2 2h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8z"/><circle cx="12" cy="13" r="4"/>',
+    image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/>',
     cash: '<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/>',
     team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 11a3 3 0 100-6M18 14c2.4.5 3.5 2.6 3.5 5"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
@@ -168,7 +170,7 @@
     "repair", "inventory", "salary", "transport", "food", "transfer", "other"];
   const WALLETS = ["cash", "bkash", "nagad", "rocket", "bank", "other"];
   const ACCTS = ["business", "personal"];
-  const freshAdd = (extra = {}) => ({ heard: "", text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0, ...extra });
+  const freshAdd = (extra = {}) => ({ receipt: null, heard: "", text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0, ...extra });
 
   function addView(shop) {
     if (shop.role === "viewer")
@@ -185,6 +187,8 @@
       <textarea id="addText" rows="3" maxlength="2000" placeholder="${esc(t("addExample"))}">${esc(A.text)}</textarea>
       <div class="btns"><button class="btn primary" data-act="parse" ${A.busy ? "disabled" : ""}>${A.busy ? t("thinking") : t("parse")}</button>
         <button class="btn" data-act="pastesms" ${A.busy ? "disabled" : ""}>${ic("paste")}<span>${t("pasteSms")}</span></button></div>
+      <div class="btns"><button class="btn" data-act="scan" ${A.busy ? "disabled" : ""}>${ic("camera")}<span>${t("scanReceipt")}</span></button></div>
+      <input type="file" id="rcptFile" accept="image/*" hidden>
       <p class="muted">${t("smsHint")}</p>
       <p class="msg" role="alert">${esc(A.err)}</p></section>`;
   }
@@ -193,7 +197,7 @@
     const A = S.add;
     const sel = (i, f, opts, pre) => `<select data-e="${i}" data-f="${f}" aria-label="${f}">${opts.map((o) =>
       `<option value="${o}" ${A.entries[i][f] === o ? "selected" : ""}>${t(pre + o)}</option>`).join("")}</select>`;
-    return `<section class="card"><h2>${t("confirm")}</h2><p class="muted">${t("confirmHint")}</p>${A.heard ? `<p class="heard">“${esc(A.heard)}”</p>` : ""}</section>` +
+    return `<section class="card"><h2>${t("confirm")}</h2><p class="muted">${t("confirmHint")}</p>${A.heard ? `<p class="heard">“${esc(A.heard)}”</p>` : ""}${A.receipt ? `<img class="rcpt" src="${A.receipt.url}" alt="${t("receipt")}">` : ""}</section>` +
       A.entries.map((e, i) => `<section class="card entry ${e.dup ? "dup" : ""}">
         <div class="grid2">${sel(i, "type", TYPES, "ty_")}
           <input data-e="${i}" data-f="amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(e.amount)}"></div>
@@ -201,6 +205,7 @@
         <div class="grid2">${sel(i, "account", ACCTS, "ac_")}
           <input data-e="${i}" data-f="txn_date" type="date" value="${esc(e.txn_date)}"></div>
         <input data-e="${i}" data-f="note" maxlength="300" value="${esc(e.note)}" placeholder="${t("note")}">
+        ${A.receipt ? `<input data-e="${i}" data-f="vendor" maxlength="100" value="${esc(e.vendor || "")}" placeholder="${esc(t("vendor"))}">` : ""}
         ${e.ext_ref ? `<p class="muted num">${t("trxid")}: ${esc(e.ext_ref)}${e.dup ? " · " + t("dup") : ""}</p>` : ""}
         <button class="btn" data-act="drop" data-v="${i}">${t("remove")}</button></section>`).join("") +
       `<p class="msg" role="alert">${esc(A.err)}</p>
@@ -282,11 +287,11 @@
         if (fresh) res = await send(fresh.access_token);
       }
       const data = await res.json().catch(() => ({}));
-      if (data.transcript) { A.text = data.transcript; A.heard = payload.audio ? data.transcript : ""; }
+      if (data.transcript) { if (!payload.receipt) A.text = data.transcript; A.heard = payload.audio || payload.receipt ? data.transcript : ""; }
       if (data.error) throw new Error(data.error);
       if (!res.ok) throw new Error(`${data.message || "Function error"} (${res.status})`);
       if (!data.entries || !data.entries.length) throw new Error(t("parseFail"));
-      A.src = payload.audio ? "voice" : "text";
+      A.src = payload.audio ? "voice" : payload.receipt ? "receipt" : "text";
       A.entries = data.entries;
       // flag payment SMS that were already saved (same TrxID)
       const refs = A.entries.map((e) => e.ext_ref).filter(Boolean);
@@ -328,12 +333,20 @@
     const rows = todo.filter((e) => Number(e.amount) > 0).map((e) => ({
       shop_id: S.shopId, type: e.type, category: e.category, amount: Number(e.amount),
       note: String(e.note || "").trim() || null, account: e.account, wallet: e.wallet,
-      txn_date: e.txn_date || undefined, source: e.ext_ref ? "sms" : A.src, ext_ref: e.ext_ref || null
+      txn_date: e.txn_date || undefined, source: A.receipt ? "receipt" : e.ext_ref ? "sms" : A.src, ext_ref: e.ext_ref || null, vendor: e.vendor || null, receipt_path: null
     }));
     if (!rows.length || rows.length !== todo.length) { A.err = t("amountNeeded"); return render(); }
     A.busy = true; A.err = ""; render();
+    let path = null;
+    if (A.receipt) {   // the photo is stored only now, so a discarded scan leaves nothing behind
+      path = `${S.shopId}/${crypto.randomUUID()}.jpg`;
+      const up = await sb.storage.from("receipts").upload(path, A.receipt.blob, { contentType: "image/jpeg" });
+      if (up.error) { A.busy = false; A.err = up.error.message; return render(); }
+      rows.forEach((r) => { r.receipt_path = path; });
+    }
     const { error } = await sb.from("transactions").insert(rows);
-    if (error) { A.busy = false; A.err = error.code === "23505" ? t("dupSaved") : error.message; return render(); }
+    if (error) { if (path) sb.storage.from("receipts").remove([path]); A.busy = false; A.err = error.code === "23505" ? t("dupSaved") : error.message; return render(); }
+    if (A.receipt) URL.revokeObjectURL(A.receipt.url);
     S.add = freshAdd({ saved: rows.length });
     render();
     loadLedger();
@@ -446,7 +459,7 @@
     const body = rows.map((r) => `<div class="tx">
       <span class="d num">${L.all ? fmtDateY(r.txn_date) : fmtDate(r.txn_date)}</span>
       <div class="n"><span>${esc(r.note || t("cat_" + r.category))}</span>
-        <span class="muted">${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}${nm[r.created_by] ? " · " + esc(nm[r.created_by]) : ""}${canWrite ? `<button class="icon-btn sm" data-act="edit" data-v="${r.id}" aria-label="${t("editEntry")}" title="${t("editEntry")}">${ic("edit", 16)}</button>` : ""}${isOwner ? `<button class="icon-btn sm del" data-act="del" data-v="${r.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</span></div>
+        <span class="muted">${t("cat_" + r.category)} · ${t("wl_" + r.wallet)}${nm[r.created_by] ? " · " + esc(nm[r.created_by]) : ""}${r.receipt_path ? `<button class="icon-btn sm" data-act="rview" data-v="${r.id}" aria-label="${t("viewReceipt")}" title="${t("viewReceipt")}">${ic("image", 16)}</button>` : ""}${canWrite ? `<button class="icon-btn sm" data-act="edit" data-v="${r.id}" aria-label="${t("editEntry")}" title="${t("editEntry")}">${ic("edit", 16)}</button>` : ""}${isOwner ? `<button class="icon-btn sm del" data-act="del" data-v="${r.id}" aria-label="${t("del")}" title="${t("del")}">${ic("trash", 16)}</button>` : ""}</span></div>
       <span class="a num">${r.type === "income" ? numFmt(r.amount) : ""}</span>
       <span class="a num">${r.type === "expense" ? numFmt(r.amount) : ""}</span></div>`).join("");
     return `<div class="tx head"><span>${t("colDate")}</span><span>${t("colNote")}</span><span class="a">${t("colIn")}</span><span class="a">${t("colOut")}</span></div>
@@ -469,7 +482,7 @@
   }
 
   function ledgerView(shop) {
-    return controls(true) + (S.E ? editCard() : "") + `<section class="card paper span2" id="paper">${ledgerRows(shop)}</section>`;
+    return controls(true) + (S.rcpt ? receiptCard() : "") + (S.E ? editCard() : "") + `<section class="card paper span2" id="paper">${ledgerRows(shop)}</section>`;
   }
 
   async function saveEdit() {
@@ -489,7 +502,7 @@
     const from = `${L.month}-01`, to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
     L.busy = true; L.err = ""; render();
     const { data, error } = await sb.from("transactions")
-      .select("id, type, category, amount, note, wallet, account, txn_date, created_by")
+      .select("id, type, category, amount, note, wallet, account, txn_date, created_by, receipt_path, vendor")
       .eq("shop_id", S.shopId).gte("txn_date", L.all ? "1900-01-01" : from).lte("txn_date", L.all ? "2999-12-31" : to)
       .order("txn_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
     L.busy = false;
@@ -500,8 +513,10 @@
 
   async function delRow(id) {
     if (!confirm(t("delAsk"))) return;
+    const row = S.led.rows.find((x) => x.id === id);
     const { error } = await sb.from("transactions").delete().eq("id", id);
     if (error) S.led.err = error.message;
+    else if (row && row.receipt_path) sb.storage.from("receipts").remove([row.receipt_path]);   // the photo goes with the entry
     await loadLedger();
   }
 
@@ -1391,6 +1406,32 @@
     Z.busy = false; render();
   }
 
+  /* ---------- receipt photos (Stage 13) ---------- */
+  const clearReceipt = () => { if (S.add.receipt) { URL.revokeObjectURL(S.add.receipt.url); S.add.receipt = null; } };
+  const receiptCard = () => `<section class="card span2"><img class="rcpt" src="${esc(S.rcpt)}" alt="${t("receipt")}"><button class="btn" data-act="rclose">${t("back")}</button></section>`;
+
+  async function shrinkImage(file, max = 1280, quality = 0.8) {   // phone photos are huge; this keeps them small and readable
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    return new Promise((res) => c.toBlob(res, "image/jpeg", quality));
+  }
+
+  async function scanReceipt(file) {
+    const A = S.add;
+    clearReceipt();
+    A.busy = true; A.err = ""; A.saved = 0; render();
+    try {
+      const blob = await shrinkImage(file);
+      A.receipt = { blob, url: URL.createObjectURL(blob) };
+      await callParser({ receipt: await toBase64(blob), mime: "image/jpeg" });
+      if (!A.entries) clearReceipt();   // nothing readable, so keep nothing
+    } catch (e) { clearReceipt(); A.busy = false; A.err = t("receiptFail"); render(); }
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -1445,6 +1486,15 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "scan") { const fi = $("#rcptFile"); if (fi) fi.click(); }
+    else if (act === "rview") {
+      const r = S.led.rows.find((x) => x.id === v);
+      sb.storage.from("receipts").createSignedUrl(r.receipt_path, 600).then(({ data, error }) => {
+        if (error) S.led.err = error.message; else S.rcpt = data.signedUrl;
+        render(); window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+    else if (act === "rclose") { S.rcpt = null; render(); }
     else if (act === "csv") exportCsv();
     else if (act === "report") { S.report = true; render(); window.scrollTo({ top: 0 }); }
     else if (act === "reportclose") { S.report = false; render(); }
@@ -1496,8 +1546,8 @@
     else if (act === "mic") mic();
     else if (act === "pastesms") pasteSms();
     else if (act === "parse") parse();
-    else if (act === "drop") { S.add.entries.splice(+v, 1); if (!S.add.entries.length) S.add.entries = null; render(); }
-    else if (act === "back") { S.add.entries = null; S.add.err = ""; render(); }
+    else if (act === "drop") { S.add.entries.splice(+v, 1); if (!S.add.entries.length) { S.add.entries = null; clearReceipt(); } render(); }
+    else if (act === "back") { S.add.entries = null; S.add.err = ""; clearReceipt(); render(); }
     else if (act === "save") saveEntries();
     else if (act === "copy") {
       try { await navigator.clipboard.writeText(S.invite); a.textContent = t("copied"); } catch (_) {}
@@ -1505,6 +1555,7 @@
   });
 
   app.addEventListener("change", async (e) => {
+    if (e.target.id === "rcptFile") { const file = e.target.files[0]; e.target.value = ""; if (file) scanReceipt(file); return; }
     const d = e.target.dataset;
     if (d.member) { await setRole(d.member, e.target.value); return; }
     if (d.bud) { await saveBudget(d.bud, e.target.value); return; }

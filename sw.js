@@ -1,6 +1,6 @@
 // Keeps the app installable and the screens available if the connection drops.
 // Network first, so a new upload always shows as soon as you are online. Data calls are never cached.
-const CACHE = "kothakhata-v27";
+const CACHE = "kothakhata-v28";
 const SHELL = ["./", "index.html", "style.css", "app.js", "i18n.js", "config.js", "manifest.webmanifest", "icon-192.png"];
 
 self.addEventListener("install", (e) => {

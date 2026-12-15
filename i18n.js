@@ -241,5 +241,7 @@ Object.assign(I18N.en, {
   typeShop: "Type the shop name to confirm", nameMismatch: "The name doesn't match",
   installApp: "Install app", installHint: "In Chrome, open the menu and choose Add to Home screen"
 });
+Object.assign(I18N.bn, { scanReceipt: "রসিদ স্ক্যান", receipt: "রসিদ", receiptFail: "ছবিটি পড়া যায়নি, আবার চেষ্টা করুন", vendor: "বিক্রেতা", viewReceipt: "রসিদ দেখুন" });
+Object.assign(I18N.en, { scanReceipt: "Scan receipt", receipt: "Receipt", receiptFail: "Couldn't read that photo, try again", vendor: "Vendor", viewReceipt: "View receipt" });
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

@@ -11,7 +11,7 @@
 
   const S = {
     user: null, shops: [], shopId: localStorage.getItem("shop"),
-    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, rcpt: null, Z: { open: false, name: "", busy: false, err: "" }, report: false, installEvt: null, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
+    voice: localStorage.getItem("voiceLang") || lang, led: { month: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()).slice(0, 7), type: "all", cat: "all", acct: "business", q: "", all: false, rows: [], busy: false, err: "" }, tour: { open: false, step: 0 }, rcpt: null, Z: { open: false, name: "", busy: false, err: "" }, report: false, installEvt: null, K: { items: [], form: null, open: {}, mv: {}, move: null, busy: false, err: "" }, R: { rules: [], form: null, busy: false, err: "" }, I: { budgets: {}, tx: [], dues: [], names: {}, items: [] }, Q: { q: "", a: "", busy: false, err: "" }, X: { open: false, email: "", busy: false, err: "" }, E: null, D: { contacts: [], dues: [], open: {}, form: null, pay: null, busy: false, err: "" }, C: { date: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()), existing: null, history: [], calc: { opening: 0, cin: 0, cout: 0, expected: 0, since: null }, counted: "", note: "", edit: false, busy: false, err: "" }, T: { invites: [], budgets: {}, staff: [], log: [], busy: false, err: "" }, tab: "home", add: { text: "", entries: null, busy: false, err: "", src: "text", listening: false, saved: 0 }, mode: "login", msg: "", team: [], invite: "", loading: false
   };
 
   /* ---------- theme and language ---------- */
@@ -83,7 +83,10 @@
       </span>
     </header>`;
 
-  const shell = (inner) => { app.innerHTML = bar() + inner; };
+  const shell = (inner) => {
+    app.innerHTML = bar() + inner;
+    if (S.tour.open) { const b = app.querySelector("[data-act=tournext]"); if (b) b.focus(); }   // a dialog takes focus when it opens
+  };
   const setMsg = (m) => { S.msg = m; const el = $("#msg"); if (el) el.textContent = m; };
   const curShop = () => S.shops.find((s) => s.id === S.shopId);
 
@@ -161,7 +164,7 @@
     } else {
       body = teamView(shop);
     }
-    shell(`<main class="wrap app ${S.tab}">${body}</main><nav class="nav">${nav}</nav>`);
+    shell(`<main class="wrap app ${S.tab}">${body}</main><nav class="nav">${nav}</nav>${tourHtml()}`);
   }
 
   /* ---------- add entry (Stage 3) ---------- */
@@ -406,6 +409,9 @@
 
   function dash() {
     const L = S.led, st = stats(L.rows), td = stats(L.rows.filter((r) => r.txn_date === todayStr()));
+    if (S.I.ready && !L.busy && !L.rows.length && !S.I.tx.length) {   // a brand-new shop: one clear next step instead of empty charts
+      return controls(false) + `<section class="card span2">${emptyBox("add", t("emptyHomeT"), t("emptyHomeB"), `<button class="btn primary" data-act="tab" data-v="add">${t("addEntryBtn")}</button>`)}</section>`;
+    }
     return controls(false) + budgetBanner() + lowStockBanner() + `
       <section class="card">
         <p class="muted">${t("net")}</p>
@@ -464,7 +470,7 @@
       <span class="a num">${r.type === "expense" ? numFmt(r.amount) : ""}</span></div>`).join("");
     return `<div class="tx head"><span>${t("colDate")}</span><span>${t("colNote")}</span><span class="a">${t("colIn")}</span><span class="a">${t("colOut")}</span></div>
       ${L.busy ? `<p class="muted pad">${t("loading")}</p>` : ""}
-      ${rows.length ? body : `<p class="muted pad">${L.busy ? "" : t(q ? "noMatch" : "noData")}</p>`}
+      ${rows.length ? body : L.busy ? "" : q ? `<p class="muted pad">${t("noMatch")}</p>` : emptyBox("ledger", t("noData"), t("emptyLedgerB"), `<button class="btn" data-act="tab" data-v="add">${t("addEntryBtn")}</button>`)}
       <div class="tx foot"><span></span><span>${t("total")} · ${rows.length} ${t("entries")}</span><span class="a num">${numFmt(tin)}</span><span class="a num">${numFmt(tout)}</span></div>
       <p class="msg" role="alert">${esc(L.err)}</p>`;
   }
@@ -686,7 +692,7 @@
     const hist = `<section class="card"><h2>${t("history")}</h2>${C.history.length
       ? `<div class="ct head"><span>${t("colDate")}</span><span class="a">${t("hExp")}</span><span class="a">${t("hCnt")}</span><span class="a">${t("hDiff")}</span></div>` +
         C.history.map((h) => { const d = Number(h.difference); return `<div class="ct"><span class="num">${fmtDate(h.closing_date)}</span><span class="a num">${numFmt(h.expected_cash)}</span><span class="a num">${numFmt(h.counted_cash)}</span><span class="a num ${diffCls(d)}">${d > 0 ? "+" : d < 0 ? "−" : ""}${numFmt(Math.abs(d))}</span></div>`; }).join("")
-      : `<p class="muted">${C.busy ? t("loading") : t("noCounts")}</p>`}</section>`;
+      : (C.busy ? `<p class="muted">${t("loading")}</p>` : emptyBox("cash", t("noCounts"), t("emptyCashB")))}</section>`;
     return card + hist;
   }
 
@@ -764,7 +770,7 @@
           <span><b>${esc(c.name || "—")}</b>${c.phone ? `<br><span class="muted num">${esc(c.phone)}</span>` : ""}</span>
           <span class="num right">${p.recv > 0 ? `<span class="pos">${t("owesYou")} ${money(p.recv)}</span>` : ""}${p.recv > 0 && p.pay > 0 ? "<br>" : ""}${p.pay > 0 ? `<span>${t("youOwe")} ${money(p.pay)}</span>` : ""}</span>${ic(isOpen ? "up" : "down")}</button>
         ${isOpen ? settleRow(p, canEdit) + p.ds.map((d) => dueRow(d, canEdit, isOwner)).join("") : ""}</div>`;
-    }).join("") : `<p class="muted">${D.busy ? t("loading") : t("noDues")}</p>`}</section>`;
+    }).join("") : (D.busy ? `<p class="muted">${t("loading")}</p>` : emptyBox("dues", t("noDues"), t("emptyDuesB")))}</section>`;
     return summary + form + list;
   }
 
@@ -901,7 +907,8 @@
   function accountCard() {
     const X = S.X, email = (S.user && S.user.email) || "";
     const owned = S.shops.filter((x) => x.role === "owner").map((x) => x.name);
-    if (!X.open) return `<section class="card span2"><h2>${t("account")}</h2><p class="muted">${esc(email)}</p><div class="btns">${S.installEvt ? `<button class="btn" data-act="install">${t("installApp")}</button>` : ""}<button class="btn" data-act="acctopen">${t("deleteAcct")}</button></div>${S.installEvt ? "" : `<p class="muted">${t("installHint")}</p>`}</section>`;
+    if (!X.open) return `<section class="card span2"><h2>${t("account")}</h2><p class="muted">${esc(email)}</p><div class="btns"><button class="btn" data-act="tourshow">${t("tourShow")}</button></div>
+      <div class="btns">${S.installEvt ? `<button class="btn" data-act="install">${t("installApp")}</button>` : ""}<button class="btn" data-act="acctopen">${t("deleteAcct")}</button></div>${S.installEvt ? "" : `<p class="muted">${t("installHint")}</p>`}</section>`;
     return `<section class="card span2"><h2>${t("deleteAcct")}</h2>
       <p>${t("deleteWarn")}</p>
       ${owned.length ? `<p class="neg"><b>${t("ownedWarn")}</b> ${esc(owned.join(", "))}</p>` : `<p class="muted">${t("staffWarn")}</p>`}
@@ -945,7 +952,7 @@
       sb.from("items").select("name, quantity_on_hand, reorder_level").eq("shop_id", S.shopId).gt("reorder_level", 0).limit(500)
     ]);
     I.budgets = Object.fromEntries((b.data || []).map((x) => [x.category, Number(x.monthly_limit)]));
-    I.tx = tx.data || []; I.dues = dd.data || []; I.items = it.data || [];
+    I.tx = tx.data || []; I.dues = dd.data || []; I.items = it.data || []; I.ready = true;
     I.names = Object.fromEntries((cc.data || []).map((c) => [c.id, c.name]));
     if (S.tab === "home") render();
   }
@@ -1216,7 +1223,7 @@
           <span><b>${esc(i.name)}</b>${isLow(i) ? ` <span class="badge low">${out ? t("stkOutOf") : t("stkLow")}</span>` : ""}<br><span class="muted num">${i.sale_price != null ? t("stkSale") + " " + money(i.sale_price) : ""}</span></span>
           <span class="num">${numFmt(i.quantity_on_hand)} ${esc(i.unit)}</span>${ic(open ? "up" : "down")}</button>
         ${open ? stockDetail(i, canEdit, isOwner) : ""}</div>`;
-    }).join("") : `<p class="muted">${K.busy ? t("loading") : t("stkNone")}</p>`}</section>`;
+    }).join("") : (K.busy ? `<p class="muted">${t("loading")}</p>` : emptyBox("stock", t("stkNone"), t("emptyStockB")))}</section>`;
     return summary + form + list;
   }
 
@@ -1432,6 +1439,30 @@
     } catch (e) { clearReceipt(); A.busy = false; A.err = t("receiptFail"); render(); }
   }
 
+  /* ---------- welcome tour and empty states ---------- */
+  const TOUR = [["mic", "tour1t", "tour1b"], ["edit", "tour2t", "tour2b"], ["home", "tour3t", "tour3b"], ["team", "tour4t", "tour4b"]];
+  const tourSeen = () => { try { return localStorage.getItem("tourDone") === "1"; } catch (_) { return true; } };
+  function endTour() {
+    try { localStorage.setItem("tourDone", "1"); } catch (_) { /* private mode */ }
+    S.tour.open = false; render();
+  }
+  function tourHtml() {
+    const T = S.tour;
+    if (!T.open) return "";
+    const [icn, title, body] = TOUR[T.step], last = T.step === TOUR.length - 1;
+    return `<div class="tour-back" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+      <div class="card tour">
+        <div class="tour-ic">${ic(icn, 24)}</div>
+        <h2 id="tourTitle">${t(title)}</h2><p>${t(body)}</p>
+        <div class="dots" role="img" aria-label="${numFmt(T.step + 1)} / ${numFmt(TOUR.length)}">${TOUR.map((_, i) => `<i class="${i === T.step ? "on" : ""}"></i>`).join("")}</div>
+        <div class="btns"><button class="btn quiet" data-act="tourskip">${t("tourSkip")}</button>${T.step > 0 ? `<button class="btn" data-act="tourback">${t("tourBack")}</button>` : ""}
+          <button class="btn primary" data-act="tournext">${last ? t("tourDone") : t("tourNext")}</button></div>
+      </div></div>`;
+  }
+  function emptyBox(icon, title, hint, action = "") {
+    return `<div class="empty">${ic(icon, 24)}<b>${title}</b><span class="muted">${hint}</span>${action}</div>`;
+  }
+
   /* ---------- data ---------- */
   async function loadTeam() {
     S.team = [];
@@ -1455,6 +1486,7 @@
     if (S.shopId) localStorage.setItem("shop", S.shopId);
     await loadTeam();
     await runRecurring();
+    if (S.shops.length && !tourSeen()) S.tour = { open: true, step: 0 };
     S.loading = false; render();
     loadLedger();
   }
@@ -1486,6 +1518,10 @@
     else if (act === "cashedit") { const ex = S.C.existing; S.C.counted = String(ex.counted_cash); S.C.note = ex.note || ""; S.C.edit = true; render(); }
     else if (act === "cashcancel") { S.C.edit = false; S.C.err = ""; render(); }
     else if (act === "cashsave") saveCash();
+    else if (act === "tournext") { if (S.tour.step >= TOUR.length - 1) endTour(); else { S.tour.step++; render(); } }
+    else if (act === "tourback") { S.tour.step = Math.max(0, S.tour.step - 1); render(); }
+    else if (act === "tourskip") endTour();
+    else if (act === "tourshow") { S.tour = { open: true, step: 0 }; render(); }
     else if (act === "scan") { const fi = $("#rcptFile"); if (fi) fi.click(); }
     else if (act === "rview") {
       const r = S.led.rows.find((x) => x.id === v);
@@ -1589,6 +1625,14 @@
   });
 
   app.addEventListener("keydown", (e) => {
+    if (S.tour.open) {
+      if (e.key === "Escape") { endTour(); return; }
+      if (e.key === "Tab") {   // keep keyboard focus inside the dialog
+        const f = [...app.querySelectorAll(".tour button")], i = f.indexOf(document.activeElement);
+        if (f.length) { e.preventDefault(); f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus(); }
+        return;
+      }
+    }
     if (e.key === "Enter" && e.target.dataset && e.target.dataset.q !== undefined) { e.preventDefault(); askLedger(); }
   });
 

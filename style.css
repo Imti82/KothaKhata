@@ -258,3 +258,17 @@ a.btn { text-decoration: none; }
 
 /* Stage 13: receipts */
 .rcpt { display: block; max-width: 100%; max-height: 70vh; margin: 0 auto; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; }
+
+/* Welcome tour and empty states */
+.empty { display: grid; gap: 4px; justify-items: start; padding: 16px 0; color: var(--t3); }
+.empty b { margin-top: 4px; font-size: 16px; line-height: 24px; font-weight: 500; color: var(--t1); }
+.empty .btn { margin-top: 12px; }
+.tour-back { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(10, 10, 10, .55); }
+.tour { width: 100%; max-width: 420px; gap: 12px; }
+.tour-ic { color: var(--accent-ink); }
+.tour p { color: var(--t2); }
+.dots { display: flex; gap: 8px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--t3); opacity: .35; }
+.dots i.on { background: var(--accent-ink); opacity: 1; }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--t3); }
+@media print { .tour-back { display: none !important; } }

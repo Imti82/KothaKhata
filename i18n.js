@@ -243,5 +243,25 @@ Object.assign(I18N.en, {
 });
 Object.assign(I18N.bn, { scanReceipt: "রসিদ স্ক্যান", receipt: "রসিদ", receiptFail: "ছবিটি পড়া যায়নি, আবার চেষ্টা করুন", vendor: "বিক্রেতা", viewReceipt: "রসিদ দেখুন" });
 Object.assign(I18N.en, { scanReceipt: "Scan receipt", receipt: "Receipt", receiptFail: "Couldn't read that photo, try again", vendor: "Vendor", viewReceipt: "View receipt" });
+Object.assign(I18N.bn, {
+  tour1t: "টাইপ নয়, বলুন", tour1b: "যোগ ট্যাবের বড় মাইক চেপে কী দিলেন বা পেলেন বলুন, বাংলা বা ইংরেজিতে। এক বাক্যে একাধিক হিসাবও চলবে।",
+  tour2t: "আপনি দেখে নিলে তবেই সেভ", tour2b: "অ্যাপ আপনার কথা পড়ে এন্ট্রি দেখায়। ভুল থাকলে ঠিক করে সেভ করুন। আপনার অনুমতি ছাড়া কিছু সেভ হয় না।",
+  tour3t: "টাকা কোথায় যাচ্ছে দেখুন", tour3b: "হোমে নগদ প্রবাহ, খরচ ও বাজেট। খাতায় সব এন্ট্রি, নগদ ট্যাবে প্রতি রাতে ড্রয়ার মেলানো, আর বাকি ট্যাবে কে কত দেবে।",
+  tour4t: "টিমের সাথে কাজ করুন", tour4b: "টিম ট্যাব থেকে একবারের কোড দিয়ে স্টাফ যোগ করুন। রসিদ স্ক্যান, বিকাশ বা নগদের এসএমএস পেস্ট, আর ফোনে ইনস্টলও করা যায়।",
+  tourNext: "পরের", tourBack: "আগের", tourSkip: "বাদ দিন", tourDone: "শুরু করুন", tourShow: "পরিচিতি আবার দেখুন",
+  emptyHomeT: "এখনও কোনো এন্ট্রি নেই", emptyHomeB: "মাইকে বলুন বা লিখুন কী দিলেন বা পেলেন, প্রথম এন্ট্রি এখনই হয়ে যাবে", addEntryBtn: "এন্ট্রি যোগ করুন",
+  emptyLedgerB: "মাইক, লেখা, এসএমএস বা রসিদের ছবি দিয়ে এন্ট্রি যোগ করুন", emptyDuesB: "কেউ বাকিতে কিনলে বা আপনি বাকিতে নিলে এখানে লিখে রাখুন",
+  emptyStockB: "পণ্য যোগ করুন, কেনা-বেচায় স্টক নিজে থেকে মিলবে", emptyCashB: "রাতে ড্রয়ারের নগদ গুনে এখানে সেভ করুন, কম বা বেশি হলে সাথে সাথে জানা যাবে"
+});
+Object.assign(I18N.en, {
+  tour1t: "Say it, don't type it", tour1b: "Tap the big mic on Add and say what you paid or received, in Bangla or English. Several items in one sentence work too.",
+  tour2t: "You check, then it's saved", tour2b: "The app reads what you said and shows the entry. Fix anything that looks wrong, then save. Nothing is saved without your OK.",
+  tour3t: "See where the money goes", tour3b: "Home shows cash flow, spending and budgets. Ledger lists every entry, Cash checks your drawer each night, and Dues tracks who owes what.",
+  tour4t: "Work with your team", tour4b: "Invite staff from Team with a one-time code. You can also scan receipts, paste bKash or Nagad SMS, and install KothaKhata on your phone.",
+  tourNext: "Next", tourBack: "Back", tourSkip: "Skip", tourDone: "Get started", tourShow: "Show the tour again",
+  emptyHomeT: "No entries yet", emptyHomeB: "Tap the mic or type what you paid or received, and your first entry is done", addEntryBtn: "Add an entry",
+  emptyLedgerB: "Add one with the mic, a typed note, an SMS or a receipt photo", emptyDuesB: "When someone buys on credit, or you do, record it here",
+  emptyStockB: "Add a product, and stock keeps itself up to date as you buy and sell", emptyCashB: "Count the drawer at night and save it here, and you'll see any shortage the same day"
+});
 let lang = localStorage.getItem("lang") || "bn";
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;

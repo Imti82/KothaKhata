@@ -147,7 +147,7 @@
     let body;
     if (S.tab === "home") {
       body = dash() + askCard() + `
-        <section class="card">
+        <section class="card span2">
           <h2>${esc(shop.name)}</h2>
           <p class="muted">${t("yourRole")}: ${t("role_" + shop.role)}</p>
         </section>`;
